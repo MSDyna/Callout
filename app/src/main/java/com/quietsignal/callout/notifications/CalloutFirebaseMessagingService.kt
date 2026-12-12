@@ -28,7 +28,7 @@ class CalloutFirebaseMessagingService : FirebaseMessagingService() {
         fun refreshToken(context: Context) {
             try {
                 val app = FirebaseApp.initializeApp(context) ?: return
-                FirebaseMessaging.getInstance(app).token
+                FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { registerToken(context.applicationContext, it) }
                     .addOnFailureListener { Log.w("CalloutFCM", "Unable to obtain push token", it) }
             } catch (e: Exception) {
