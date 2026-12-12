@@ -47,6 +47,38 @@ object CalloutNotifier {
         }
     }
 
+
+    // WARNO reminders use a separate Android notification channel and sound preference.
+    fun warnoChannelId(context: Context): String {
+        val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+            .getString("warno_tone_uri", null)
+        return "callout_warno_reminders_" + (uri?.hashCode()?.toUInt()?.toString(16) ?: "default")
+    }
+
+    fun createWarnoChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+            val customSound = prefs.getString("warno_tone_uri", null)?.takeIf { it.isNotBlank() }
+            val sound = customSound?.let { android.net.Uri.parse(it) }
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+            val channel = NotificationChannel(
+                warnoChannelId(context),
+                "WARNO reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Scheduled reminders for acknowledged WARNOs"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
+                setShowBadge(true)
+                setSound(sound, android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+            }
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
     fun cancelCallout(context: Context, calloutId: String) {
         NotificationManagerCompat.from(context).cancel(calloutId.hashCode())
     }
