@@ -225,6 +225,9 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             deviceToken = token
                             prefs.edit().putString("member_id", memberId).putString("member_name", memberName)
                                 .putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
+                            getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                                .putString("member_id", memberId).putString("device_token", deviceToken)
+                                .putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
                             inviteCode = ""
                             onMemberReady()
                             message = "Registration complete. This device is now linked to your account."
@@ -236,6 +239,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         Button(onClick = { refreshMember() }, enabled = !busy) { Text("Refresh callouts") }
                         OutlinedButton(onClick = {
                             prefs.edit().remove("member_id").remove("member_name").remove("device_token").apply()
+                            getSharedPreferences("callout_notification_state", android.content.Context.MODE_PRIVATE).edit()
+                                .remove("member_id").remove("device_token").apply()
                             memberId = ""; memberName = ""; deviceToken = ""; memberCallouts = emptyList()
                             mode = "Member"
                             message = "This device has been signed out."
