@@ -135,6 +135,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var showMapAppPicker by remember { mutableStateOf(false) }
     var selectedMapPackage by remember { mutableStateOf(prefs.getString("navigation_package", "") ?: "") }
     var alertToneLabel by remember { mutableStateOf(if ((context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", "") ?: "").isBlank()) "Default notification tone" else "Custom alert tone selected") }
+    var warnoToneLabel by remember { mutableStateOf(if ((context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("warno_tone_uri", "") ?: "").isBlank()) "Default alarm sound" else "Custom reminder sound selected") }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
@@ -143,6 +144,15 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 .putString("alert_tone_uri", uri?.toString().orEmpty()).apply()
             alertToneLabel = if (uri == null) "Default notification tone" else "Custom alert tone selected"
             CalloutNotifier.createChannel(context)
+        }
+    }
+    val warnoRingtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                .putString("warno_tone_uri", uri?.toString().orEmpty()).apply()
+            warnoToneLabel = if (uri == null) "Default alarm sound" else "Custom reminder sound selected"
+            CalloutNotifier.createWarnoChannel(context)
         }
     }
     val mapApps = remember {
@@ -282,6 +292,16 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }
                     ringtonePicker.launch(pick)
                 }, modifier = Modifier.fillMaxWidth()) { Text("Alert tone · " + alertToneLabel) }
+                OutlinedButton(onClick = {
+                    val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose WARNO reminder sound")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("warno_tone_uri", null)?.let { Uri.parse(it) })
+                    }
+                    warnoRingtonePicker.launch(pick)
+                }, modifier = Modifier.fillMaxWidth()) { Text("WARNO reminder sound · " + warnoToneLabel) }
                 Button(onClick = { prefs.edit().putBoolean("setup_complete", true).apply(); screen = "Member"; CalloutNotifier.createChannel(context) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
             } else {
                 if (memberRole == "leader") {
