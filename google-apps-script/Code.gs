@@ -255,7 +255,23 @@ function adminCreateCallout_(missionType, address, notes, senderName, senderMemb
   const senderCol = ensureColumn_(calloutSheet, 'senderName');
   const senderIdCol = ensureColumn_(calloutSheet, 'senderMemberId');
   const notesCol = ensureColumn_(calloutSheet, 'notes');
-  const referenceNumber = Utilities.formatDate(createdAt, Session.getScriptTimeZone(), 'yyyy/MM/dd');
+  const datePrefix = Utilities.formatDate(createdAt, Session.getScriptTimeZone(), 'yyyy/MM/dd');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let sequence = 1;
+  try {
+    const priorRefs = records_(calloutSheet).map(c => String(c.referenceNumber || '')).filter(ref => ref === datePrefix || ref.indexOf(datePrefix + '-') === 0);
+    priorRefs.forEach(ref => {
+      if (ref === datePrefix) sequence = Math.max(sequence, 2);
+      else {
+        const suffix = Number(ref.substring(datePrefix.length + 1));
+        if (Number.isFinite(suffix)) sequence = Math.max(sequence, suffix + 1);
+      }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  const referenceNumber = datePrefix + '-' + sequence;
   const h = headers_(calloutSheet);
   const calloutRow = new Array(h.length).fill('');
   const values = {calloutId:calloutId, missionType:missionType, address:address, createdAt:createdAt, status:'active', eligibleMemberIds:JSON.stringify(eligible), notes:String(notes || '').trim(), referenceNumber:referenceNumber, senderName:String(senderName || 'Unknown').trim(), senderMemberId:String(senderMemberId || '')};
