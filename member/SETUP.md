@@ -1,6 +1,6 @@
 # Callout iPhone web app setup
 
-The iPhone member app is a Progressive Web App hosted on Firebase Hosting. It shares the existing Apps Script API, Google Sheets data, member invitation codes, roles, and callout records.
+The iPhone member app is a Progressive Web App hosted on Firebase Hosting. It shares the existing Apps Script API, member accounts, access numbers, availability, roles, callouts, and responses with Android.
 
 ## 1. Configure Firebase Web Push (one-time)
 
