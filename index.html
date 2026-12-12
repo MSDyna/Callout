@@ -1,121 +1,35 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101820"><title>Callout | Team Response</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1117"><title>Callout | Member Administration</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1117;--panel:#14202b;--line:#2b3b48;--text:#edf3f7;--muted:#9aabb8;--gold:#d8a84e;--green:#39b982;--blue:#69a9e8}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#1b2d3b,transparent 60%),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:11px 15px;color:var(--text);background:#1c2a37;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--gold);border-color:var(--gold);color:#17130b}.blue{background:#183b5a;border-color:#2c5c84}.green{background:#174a39;border-color:#286f55}.danger{background:#47272b;border-color:#774147}
-header{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1180px)/2));position:sticky;top:0;background:#0b1117eF;z-index:3}
-.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.08em}.mark{height:34px;width:34px;border:2px solid var(--gold);border-radius:10px;display:grid;place-items:center;color:var(--gold)}.demo{font-size:10px;color:#e2b65e;border:1px solid #725c32;border-radius:20px;padding:5px 9px;font-weight:800;letter-spacing:.1em}
-main{width:min(100%,900px);margin:30px auto;padding:0 22px 50px;overflow-x:clip}.top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:24px}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--gold);font-weight:800;text-transform:uppercase}.title{font-size:30px;font-weight:850;letter-spacing:-.035em;margin:4px 0}.muted{color:var(--muted)}.switch{display:flex;padding:4px;background:#111a23;border:1px solid var(--line);border-radius:12px;gap:4px}.switch button{border:0;background:transparent;color:var(--muted);padding:9px 16px}.switch button.active{background:#2a3b49;color:white}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.card{background:linear-gradient(145deg,#17232e,#111a23);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 14px 40px #0005}.card h2{font-size:17px;margin:0 0 16px}.field{display:grid;gap:7px;margin:14px 0}.field label{font-size:12px;color:var(--muted);font-weight:750}.field input,.field select,.member-select select{width:100%;background:#0d151d;border:1px solid #344654;color:var(--text);border-radius:9px;padding:12px}.actions{display:flex;justify-content:flex-end;margin-top:18px}.help{font-size:12px;color:var(--muted)}.divider{height:1px;background:var(--line);margin:17px 0}
-.member-status{display:flex;justify-content:space-between;align-items:center;padding:11px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#101923}.member-status label{font-weight:700}.toggle{accent-color:var(--gold);width:17px;height:17px}
-.status{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:30px;padding:5px 9px;font-size:11px;font-weight:800;white-space:nowrap}.dot{width:7px;height:7px;border-radius:50%;background:currentColor}.active{color:var(--green);border-color:#2b684f}.closed{color:var(--muted)}
-.summary{margin:16px 0}.mission{font-size:21px;font-weight:850}.address{color:var(--muted);margin-top:4px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}.stat{background:#101923;border:1px solid var(--line);border-radius:12px;padding:12px}.stat strong{display:block;font-size:24px}.stat span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
-table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{overflow-wrap:anywhere}th{text-align:left;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:10px 8px;border-bottom:1px solid var(--line)}td{padding:12px 8px;border-bottom:1px solid #253441;font-size:13px}tr:last-child td{border:0}.pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:11px;font-weight:800}.pending{background:#332b1b;color:#e2b65e}.ack{background:#18334a;color:#89c5f5}.enroute{background:#174a39;color:#75d9ae}.scene{background:#253e35;color:#9ce1c3}.unavailable{background:#30272b;color:#cf999d}.none{background:#272f38;color:#aab5bd}
-.empty{padding:38px 18px;text-align:center;color:var(--muted);border:1px dashed #3b4b59;border-radius:12px}.empty strong{display:block;color:var(--text);margin-bottom:5px}
-.member-card{max-width:680px;margin:0 auto}.member-select{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.notice{border:1px solid #725c32;background:linear-gradient(140deg,#302819,#1a2024);border-radius:14px;padding:18px;margin:15px 0}.notice h2{font-size:24px;margin:7px 0}.response-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.response-actions button{padding:15px 8px;min-height:70px}.response-actions small{display:block;font-size:11px;font-weight:500;opacity:.8;margin-top:4px}.timeline{display:grid;gap:9px;margin-top:15px}.event{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
-.footer{text-align:center;font-size:11px;color:var(--muted);margin-top:24px}.hidden{display:none!important}.toast{position:fixed;right:20px;bottom:20px;max-width:360px;background:#20352d;border:1px solid #39765b;color:#d8f7e8;padding:13px 16px;border-radius:12px;display:none;z-index:5}.toast.show{display:block}
- .address-field{position:relative}.address-suggestions{position:absolute;top:68px;left:0;right:0;z-index:8;background:#0d151d;border:1px solid #465b6b;border-radius:10px;box-shadow:0 12px 28px #0009;overflow:hidden}.address-suggestions button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid #263744;background:transparent;padding:11px 13px;font-weight:500}.address-suggestions button:last-child{border-bottom:0}.address-suggestions button:hover,.address-suggestions button:focus{background:#203342;outline:none}.address-suggestions small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.address-suggestions .suggestion-status{padding:11px 13px;color:var(--muted);font-size:12px}\n@media(max-width:820px){main{padding-left:14px;padding-right:14px}.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start;flex-direction:column}.response-actions{grid-template-columns:1fr}.response-actions button{min-height:58px}header{padding:0 16px}.demo{display:none}.roster th:last-child,.roster td:last-child{display:none}}
-</style></head>
-<body>
-<header><div class="brand"><div class="mark">C</div><span>CALLOUT</span></div><div style="display:flex;gap:10px;align-items:center"><span class="demo">LOCAL DEMO</span><button id="reset" type="button">Reset demo</button></div></header>
-<main>
-<div class="top"><div><div class="title">Callout Center</div></div><div class="switch"><button id="adminTab" class="active" type="button">Admin</button><button id="memberTab" type="button">Member</button></div></div>
-<section id="adminView"><div class="grid">
-<div class="card"><h2>Create callout</h2><form id="form"><div class="field"><label for="mission">MISSION TYPE</label><select id="mission" required><option value="">Select mission type</option><option>Warrant Service</option><option>Barricaded Person</option><option>Hostage Situation</option><option>Active Shooter</option></select></div><div class="field address-field"><label for="address">MEETING ADDRESS</label><input id="address" maxlength="180" required placeholder="Start typing an address" autocomplete="off" aria-autocomplete="list" aria-controls="addressSuggestions" aria-expanded="false"><div id="addressSuggestions" class="address-suggestions hidden" role="listbox"></div><div class="help">Choose a matching address from the suggestions, or enter it manually.</div><div class="help">Address search by <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</div></div><div class="help">Only these two fields appear in the callout notice.</div><div class="actions"><button class="primary" type="submit">Send callout</button></div></form><div class="divider"></div><h2>Member availability</h2><p class="help">Unavailable members are excluded from new callouts.</p><div id="availability"></div></div>
-<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><h2 style="margin:0 0 4px">Response roster</h2><div class="help">Current member responses</div></div><span id="calloutState" class="status closed"><i class="dot"></i>No active callout</span></div><div id="noActive" class="empty" style="margin-top:15px"><strong>No active callout</strong>Create a callout to see member responses here.</div><div id="rosterArea" class="hidden"><div id="summary" class="summary"></div><div class="stats" id="stats"></div><div style="overflow-x:auto"><table class="roster"><thead><tr><th>Member</th><th>Response</th><th>Updated</th></tr></thead><tbody id="roster"></tbody></table></div><div class="divider"></div><div class="actions"><button id="close" class="danger" type="button">Close callout</button></div></div></div>
-</div></section>
-<section id="memberView" class="hidden"><div class="card member-card"><div class="member-select"><div><div class="eyebrow">Member portal</div><h2 style="margin:3px 0 0">Your callout</h2></div><select id="memberSelect" aria-label="Select demo member"></select></div><div id="memberUnavailable" class="empty hidden"><strong>Marked unavailable</strong>This member is excluded from new callouts.</div><div id="memberNone" class="empty"><strong>No active callout</strong>When an admin sends a callout, it will appear here.</div><div id="memberCallout" class="hidden"><div class="notice"><div class="eyebrow">Incoming callout</div><h2 id="memberMission"></h2><div id="memberAddress" class="muted"></div></div><div id="currentStatus" class="help"></div><div class="response-actions"><button class="blue" data-response="Acknowledged" type="button">Acknowledge</button><button class="green" data-response="En Route" type="button">En Route</button><button class="green" data-response="On Scene" type="button">On Scene</button></div><div id="timeline" class="timeline"></div></div></div></section>
-<div class="footer">DEMO ONLY · Local browser data · No push delivery or multi-device synchronization</div></main><div id="toast" class="toast"></div>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#1b2d3b,transparent 60%),var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}header{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1050px)/2));position:sticky;top:0;background:#0b1117ef;z-index:2}.brand{font-weight:900;letter-spacing:.1em}.mark{display:inline-grid;place-items:center;border:2px solid var(--gold);border-radius:9px;color:var(--gold);width:32px;height:32px;margin-right:9px}main{max-width:1050px;margin:32px auto;padding:0 18px 50px}.title{font-size:30px;font-weight:850;margin:4px 0}.muted,.help{color:var(--muted)}.help{font-size:12px}.card{background:linear-gradient(145deg,#17232e,#111a23);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.08em}input,select{width:100%;background:#0d151d;border:1px solid #344654;color:var(--text);border-radius:9px;padding:12px;font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:11px 15px;color:var(--text);background:#1c2a37;font:inherit;font-weight:750}button:disabled{opacity:.4}.primary{background:var(--gold);border-color:var(--gold);color:#17130b}.danger{background:#47272b;border-color:#774147}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button.active{background:#2a3b49;color:white;border-color:var(--gold)}.member{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:14px 0}.pill{font-size:11px;border-radius:20px;padding:4px 9px;background:#183b5a;color:#9bcfff}.pill.off{background:#30272b;color:#e1a9ad}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:0 0 auto}.member-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.member-actions select{width:auto;min-width:135px;padding:8px}.member-actions button{padding:8px 10px;font-size:12px}.invite{font-size:22px;color:var(--gold);font-weight:850;letter-spacing:.08em;word-break:break-all}.hidden{display:none!important}.toast{position:fixed;bottom:20px;right:20px;background:#20352d;border:1px solid #39765b;padding:13px 16px;border-radius:12px;display:none;max-width:360px}.toast.show{display:block}@media(max-width:700px){.grid{grid-template-columns:1fr}.member{grid-template-columns:1fr}.member-actions select{flex:1}}
+</style></head><body>
+<header><div class="brand"><span class="mark">C</span>CALLOUT</div><button id="logout" class="hidden">Sign out</button></header>
+<main><div class="muted">TEAM ADMINISTRATION</div><div class="title">Member Management</div><p class="muted">Create member accounts, assign Team Leader access, and manage invitations and account status.</p>
+<section id="login" class="card"><h2>Administrator access</h2><div class="field"><label>ADMINISTRATOR KEY</label><input id="adminKey" type="password" autocomplete="current-password" placeholder="Enter your administrator key"></div><button id="connect" class="primary">Connect to team</button><p class="help">Your key is held only in this browser session and is never included in the Android app.</p></section>
+<section id="dashboard" class="hidden">
+<div class="tabs"><button class="active" id="membersTab">Members</button></div>
+<div class="grid"><div class="card"><h2>Add new member</h2><div class="field"><label>MEMBER NAME</label><input id="newName" maxlength="100" placeholder="Full name"></div><div class="field"><label>ACCESS LEVEL</label><select id="newRole"><option value="member">Team Member</option><option value="leader">Team Leader — Command access</option></select></div><button id="create" class="primary">Create invitation</button><div id="inviteResult" class="hidden"><div class="help" style="margin-top:14px">ONE-TIME INVITATION CODE</div><div id="inviteCode" class="invite"></div><div class="row"><button id="copyInvite">Copy code</button></div></div></div>
+<div class="card"><h2>Team access</h2><p class="muted">Team Leaders can send callouts and monitor team responses from the Android Command screen. Member account administration stays here on the web.</p><p class="help">Deactivating an account revokes its current device session. Reissuing an invitation creates a fresh one-time code.</p><button id="refresh">Refresh roster</button></div></div>
+<div class="card"><div class="row" style="justify-content:space-between"><h2>Team roster</h2><span id="count" class="help"></span></div><div id="roster"><p class="muted">Connect to load the roster.</p></div></div>
+</section></main><div id="toast" class="toast"></div>
 <script>
-(function(){
-const seed=[{id:"u1",name:"Officer A",unavailable:false},{id:"u2",name:"Officer B",unavailable:false},{id:"u3",name:"Officer C",unavailable:false},{id:"u4",name:"Officer D",unavailable:true},{id:"u5",name:"Officer E",unavailable:false},{id:"u6",name:"Officer F",unavailable:false}];
-const key="callout-demo-v2";
-function fresh(){return {members:seed.map(x=>({...x})),callout:null};}
-function load(){try{return JSON.parse(localStorage.getItem(key))||fresh();}catch(e){return fresh();}}
-let state=load();
-const $=id=>document.getElementById(id);
-const addressInput=$("address"),suggestions=$("addressSuggestions");
-let addressTimer=null,addressController=null,lastAddressQuery="";
-function closeAddressSuggestions(){suggestions.classList.add("hidden");suggestions.innerHTML="";addressInput.setAttribute("aria-expanded","false");}
-function addressLabel(p){return [p.housenumber&&p.street?(p.housenumber+" "+p.street):(p.name||p.street),p.city||p.town||p.village||p.hamlet,p.state,p.postcode,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");}
-function showAddressStatus(message){suggestions.innerHTML='<div class="suggestion-status">'+esc(message)+'</div>';suggestions.classList.remove("hidden");addressInput.setAttribute("aria-expanded","true");}
-addressInput.addEventListener("input",()=>{
- clearTimeout(addressTimer);if(addressController){addressController.abort();addressController=null;}
- const query=addressInput.value.trim();lastAddressQuery=query;
- if(query.length<4){closeAddressSuggestions();return;}
- showAddressStatus("Searching addresses…");
- addressTimer=setTimeout(async()=>{
-  const controller=new AbortController();addressController=controller;
-  try{
-   const url="https://photon.komoot.io/api/?q="+encodeURIComponent(query)+"&limit=6&lang=en";
-   const response=await fetch(url,{signal:controller.signal});
-   if(!response.ok)throw new Error("Address search unavailable");
-   const data=await response.json();
-   if(addressInput.value.trim()!==query)return;
-   const results=(data.features||[]).map(feature=>({label:addressLabel(feature.properties||{}),props:feature.properties||{}})).filter(x=>x.label);
-   if(!results.length){showAddressStatus("No matching addresses found. You can still enter the address manually.");return;}
-   suggestions.innerHTML=results.map((item,index)=>'<button type="button" role="option" data-address-index="'+index+'">'+esc(item.label)+'<small>OpenStreetMap map result</small></button>').join("");
-   suggestions.classList.remove("hidden");addressInput.setAttribute("aria-expanded","true");
-   suggestions.querySelectorAll("[data-address-index]").forEach(button=>button.addEventListener("click",()=>{
-    const selected=results[Number(button.dataset.addressIndex)];addressInput.value=selected.label;closeAddressSuggestions();addressInput.dispatchEvent(new Event("change",{bubbles:true}));
-   }));
-  }catch(error){if(error.name!=="AbortError"&&addressInput.value.trim()===query)showAddressStatus("Address suggestions are temporarily unavailable. You can enter the address manually.");}
- },550);
-});
-addressInput.addEventListener("keydown",event=>{if(event.key==="Escape")closeAddressSuggestions();if(event.key==="Enter"&&!suggestions.classList.contains("hidden")){const first=suggestions.querySelector("[data-address-index]");if(first){event.preventDefault();first.click();}}});
-document.addEventListener("click",event=>{if(!event.target.closest(".address-field"))closeAddressSuggestions();});
-
-const time=()=>new Date().toISOString();
-const fmt=v=>v?new Date(v).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"}):"—";
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function save(){localStorage.setItem(key,JSON.stringify(state));render();}
-function toast(s){$("toast").textContent=s;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2400);}
-function cls(s){return {"Pending":"pending","Acknowledged":"ack","En Route":"enroute","On Scene":"scene","Unavailable":"unavailable","No Response":"none"}[s]||"none";}
-function statusFor(m){return state.callout?.responses?.[m.id]?.status||"No Response";}
-function renderAvailability(){
-$("availability").innerHTML=state.members.map(m=>'<div class="member-status"><label for="av-'+m.id+'">'+esc(m.name)+'</label><span style="display:flex;align-items:center;gap:9px"><span class="pill '+(m.unavailable?"unavailable":"scene")+'">'+(m.unavailable?"Unavailable":"Available")+'</span><input class="toggle" type="checkbox" id="av-'+m.id+'" data-av="'+m.id+'" '+(m.unavailable?"checked":"")+' aria-label="'+esc(m.name)+' unavailable"></span></div>').join("");
-document.querySelectorAll("[data-av]").forEach(el=>el.addEventListener("change",e=>{const m=state.members.find(x=>x.id===e.target.dataset.av);m.unavailable=e.target.checked;save();toast(m.name+" marked "+(m.unavailable?"Unavailable":"Available"));}));
+(()=>{
+const API="https://script.google.com/macros/s/AKfycbyinUEsodejWWDqiO3DbKJvSDb58yCaSjR19Qz4VCX5O2lHgvq1wwV6LLy-O7nOoIOFQw/exec";
+const $=id=>document.getElementById(id);let key="",members=[],latestInvite="";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(s){$("toast").textContent=s;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2600);}
+async function call(action,values={}){const p=new URLSearchParams({action,...values});const r=await fetch(API+"?"+p.toString());const j=await r.json();if(!j.ok)throw Error(j.error||"Request failed");return j.data||{};}
+async function load(){const d=await call("adminList",{adminKey:key});members=d.members||[];render();$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.remove("hidden");}
+function render(){ $("count").textContent=members.length+" members";$("roster").innerHTML=members.length?members.map(m=>'<div class="member"><div><strong>'+esc(m.name)+'</strong><div class="row" style="margin-top:6px"><span class="pill">'+(m.role==="leader"?"TEAM LEADER":"MEMBER")+'</span><span class="pill '+(String(m.active)==="false"?"off":"")+'">'+(String(m.active)==="false"?"DEACTIVATED":m.registered?"REGISTERED":"INVITATION PENDING")+'</span><span class="pill '+(String(m.available)==="false"?"off":"")+'">'+(String(m.available)==="false"?"UNAVAILABLE":"AVAILABLE")+'</span></div></div><div class="member-actions"><select data-role="'+esc(m.memberId)+'"><option value="member" '+(m.role!=="leader"?"selected":"")+'>Team Member</option><option value="leader" '+(m.role==="leader"?"selected":"")+'>Team Leader</option></select><button data-save="'+esc(m.memberId)+'">Save role</button><button data-invite="'+esc(m.memberId)+'">Reissue invite</button><button class="'+(String(m.active)==="false"?"primary":"danger")+'" data-active="'+esc(m.memberId)+'" data-next="'+(String(m.active)==="false"?"true":"false")+'">'+(String(m.active)==="false"?"Reactivate":"Deactivate")+'</button></div></div>').join(""):'<p class="muted">No members have been created yet.</p>';
+document.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{try{const id=b.dataset.save,role=document.querySelector('[data-role="'+CSS.escape(id)+'"]').value;await call("adminSetRole",{adminKey:key,memberId:id,role});await load();toast("Access level updated.");}catch(e){toast(e.message);}});
+document.querySelectorAll("[data-active]").forEach(b=>b.onclick=async()=>{try{await call("adminSetActive",{adminKey:key,memberId:b.dataset.active,active:b.dataset.next});await load();toast("Member account updated.");}catch(e){toast(e.message);}});
+document.querySelectorAll("[data-invite]").forEach(b=>b.onclick=async()=>{try{const d=await call("adminReissueInvite",{adminKey:key,memberId:b.dataset.invite});latestInvite=d.inviteCode;$("inviteResult").classList.remove("hidden");$("inviteCode").textContent=latestInvite;toast("New invitation issued. The previous device session was revoked.");await load();}catch(e){toast(e.message);}});
 }
-function renderRoster(){
-const c=state.callout,active=!!c&&!c.closed;
-$("calloutState").className="status "+(active?"active":"closed");
-$("calloutState").innerHTML='<i class="dot"></i>'+(active?"Callout active":c?"Callout closed":"No active callout");
-if(!c){$("noActive").classList.remove("hidden");$("rosterArea").classList.add("hidden");return;}
-$("noActive").classList.add("hidden");$("rosterArea").classList.remove("hidden");
-const eligible=c.eligible.map(id=>state.members.find(m=>m.id===id)).filter(Boolean);
-$("summary").innerHTML='<div class="mission">'+esc(c.mission)+'</div><div class="address">'+esc(c.address)+'</div><div class="help">Sent '+fmt(c.createdAt)+' · '+eligible.length+' eligible members</div>';
-const counts={"Acknowledged":0,"En Route":0,"On Scene":0,"Pending":0};
-eligible.forEach(m=>{const s=statusFor(m);if(s==="No Response"||s==="Pending")counts.Pending++;else counts[s]++;});
-$("stats").innerHTML=[["Acknowledged",counts.Acknowledged],["En Route",counts["En Route"]],["On Scene",counts["On Scene"]],["No Response",counts.Pending]].map(x=>'<div class="stat"><strong>'+x[1]+'</strong><span>'+x[0]+'</span></div>').join("");
-$("roster").innerHTML=eligible.map(m=>{const r=c.responses[m.id];return '<tr><td><b>'+esc(m.name)+'</b><div class="help">Eligible</div></td><td><span class="pill '+cls(r.status)+'">'+esc(r.status)+'</span></td><td>'+fmt(r.updatedAt)+'</td></tr>';}).join("")+state.members.filter(m=>!c.eligible.includes(m.id)).map(m=>'<tr><td><b>'+esc(m.name)+'</b><div class="help">Excluded</div></td><td><span class="pill unavailable">Unavailable</span></td><td>—</td></tr>').join("");
-$("close").disabled=c.closed;
-}
-function renderMember(){
-const sel=$("memberSelect"),old=sel.value;
-sel.innerHTML=state.members.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join("");
-if(state.members.some(m=>m.id===old))sel.value=old;
-const m=state.members.find(x=>x.id===sel.value)||state.members[0],c=state.callout;
-$("memberUnavailable").classList.toggle("hidden",!m.unavailable);$("memberNone").classList.add("hidden");$("memberCallout").classList.add("hidden");
-if(m.unavailable)return;
-if(!c||c.closed||!c.eligible.includes(m.id)){$("memberNone").classList.remove("hidden");return;}
-$("memberCallout").classList.remove("hidden");
-const r=c.responses[m.id];$("memberMission").textContent=c.mission;$("memberAddress").textContent=c.address;
-$("currentStatus").textContent="Current response: "+r.status+(r.updatedAt?" · "+fmt(r.updatedAt):"");
-document.querySelectorAll("[data-response]").forEach(b=>b.disabled=r.status==="On Scene"||c.closed);
-$("timeline").innerHTML=r.events.map(e=>'<div class="event"><b>'+esc(e.status)+'</b><span>'+fmt(e.at)+'</span></div>').join("");
-}
-function render(){renderAvailability();renderRoster();renderMember();}
-function view(which){const a=which==="admin";$("adminView").classList.toggle("hidden",!a);$("memberView").classList.toggle("hidden",a);$("adminTab").classList.toggle("active",a);$("memberTab").classList.toggle("active",!a);}
-$("form").addEventListener("submit",e=>{e.preventDefault();const mission=$("mission").value,address=$("address").value.trim();if(!mission||!address)return;const eligible=state.members.filter(m=>!m.unavailable).map(m=>m.id);if(!eligible.length){toast("No eligible members.");return;}state.callout={mission,address,createdAt:time(),closed:false,eligible,responses:Object.fromEntries(eligible.map(id=>[id,{status:"Pending",updatedAt:null,events:[]}]))};save();$("form").reset();toast("Callout sent to "+eligible.length+" eligible demo members.");});
-$("close").addEventListener("click",()=>{if(state.callout){state.callout.closed=true;state.callout.closedAt=time();save();toast("Callout closed.");}});
-$("memberSelect").addEventListener("change",renderMember);
-document.querySelectorAll("[data-response]").forEach(b=>b.addEventListener("click",()=>{const m=state.members.find(x=>x.id===$("memberSelect").value),c=state.callout;if(!m||!c||c.closed||m.unavailable||!c.eligible.includes(m.id))return;const next=b.dataset.response,r=c.responses[m.id],order=["Pending","Acknowledged","En Route","On Scene"];if(order.indexOf(next)<order.indexOf(r.status)){toast("Response cannot move backward.");return;}if(next===r.status){toast("Already recorded.");return;}const at=time();r.status=next;r.updatedAt=at;r.events.push({status:next,at});save();toast(m.name+": "+next);if(next==="En Route"){const mapUrl="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.address);const mapWindow=window.open(mapUrl,"_blank");if(!mapWindow){toast("Allow pop-ups to open the meeting location in Maps.");}}}));
-$("adminTab").addEventListener("click",()=>view("admin"));$("memberTab").addEventListener("click",()=>view("member"));
-$("reset").addEventListener("click",()=>{if(confirm("Reset all local demo data?")){state=fresh();save();toast("Demo reset.");}});
-render();
+$("connect").onclick=async()=>{key=$("adminKey").value.trim();if(!key)return toast("Enter the administrator key.");try{await load();toast("Connected.");}catch(e){key="";toast(e.message);}};
+$("refresh").onclick=async()=>{try{await load();toast("Roster refreshed.");}catch(e){toast(e.message);}};
+$("create").onclick=async()=>{const name=$("newName").value.trim();if(!name)return toast("Enter a member name.");try{const d=await call("adminCreateMember",{adminKey:key,name,role:$("newRole").value});latestInvite=d.inviteCode;$("inviteCode").textContent=latestInvite;$("inviteResult").classList.remove("hidden");$("newName").value="";await load();toast("Invitation created.");}catch(e){toast(e.message);}};
+$("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText(latestInvite);toast("Invitation code copied.");}catch(e){toast("Select and copy the invitation code.");}};
+$("logout").onclick=()=>{key="";members=[];$("adminKey").value="";$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("logout").classList.add("hidden");};
 })();
 </script></body></html>
