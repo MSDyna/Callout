@@ -21,7 +21,7 @@ const TAB_WARNO_REMINDERS = 'WarnoReminders';
 
 function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'inviteCode', 'deviceToken', 'available', 'active']);
+  ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'deviceToken', 'available', 'active']);
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmPlatform');
   ensureColumn_(sheet_(TAB_MEMBERS), 'role');
@@ -55,9 +55,6 @@ function handle_(p) {
     let result;
 
     switch (action) {
-      case 'claimInvite':
-        result = claimInvite_(p.inviteCode, p.deviceToken);
-        break;
       case 'memberSignIn':
         result = memberSignIn_(p.name, p.accessNumber, p.deviceToken);
         break;
@@ -110,9 +107,9 @@ function handle_(p) {
         requireAdmin_(p.adminKey);
         result = adminSetActive_(p.memberId, p.active);
         break;
-      case 'adminReissueInvite':
+      case 'adminResetAccessNumber':
         requireAdmin_(p.adminKey);
-        result = adminReissueInvite_(p.memberId);
+        result = adminResetAccessNumber_(p.memberId);
         break;
       case 'adminCreateCallout':
         requireAdmin_(p.adminKey);
@@ -134,20 +131,6 @@ function handle_(p) {
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
-}
-
-function claimInvite_(inviteCode, deviceToken) {
-  if (!inviteCode || !deviceToken) throw new Error('Invitation code and device token required');
-  const sheet = sheet_(TAB_MEMBERS);
-  const rows = records_(sheet);
-  const row = rows.find(r => String(r.inviteCode) === String(inviteCode) && String(r.active) !== 'false');
-  if (!row) throw new Error('Invalid or already-used invitation');
-  if (row.deviceToken) throw new Error('Invitation has already been claimed');
-  const rowNumber = row._row;
-  const headers = headers_(sheet);
-  sheet.getRange(rowNumber, headers.indexOf('deviceToken') + 1).setValue(deviceToken);
-  sheet.getRange(rowNumber, headers.indexOf('inviteCode') + 1).setValue('');
-  return { memberId: row.memberId, name: row.name, role: row.role || 'member' };
 }
 
 function memberSignIn_(name, accessNumber, deviceToken) {
@@ -212,11 +195,11 @@ function adminCreateMember_(name, role) {
   const accessNumber = generateAccessNumber_();
   const sh = sheet_(TAB_MEMBERS);
   const values = {
-    memberId: memberId, name: String(name).trim(), inviteCode: '', accessNumber: accessNumber,
+    memberId: memberId, name: String(name).trim(), accessNumber: accessNumber,
     deviceToken: '', available: true, active: true, fcmToken: '',
     role: role === 'leader' ? 'leader' : 'member'
   };
-  ['memberId','name','inviteCode','deviceToken','available','active','role'].forEach(key => {
+  ['memberId','name','deviceToken','available','active','role'].forEach(key => {
     if (headers_(sh).indexOf(key) < 0) ensureColumn_(sh, key);
   });
   const h = headers_(sh);
@@ -478,7 +461,7 @@ function adminSetActive_(memberId, active) {
   }
   return { memberId: memberId, active: value };
 }
-function adminReissueInvite_(memberId) {
+function adminResetAccessNumber_(memberId) {
   const sh = sheet_(TAB_MEMBERS), row = records_(sh).find(r => String(r.memberId) === String(memberId));
   if (!row) throw new Error('Member not found');
   const number = generateAccessNumber_(), h = headers_(sh);
