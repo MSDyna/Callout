@@ -17,10 +17,19 @@ import com.quietsignal.callout.MainActivity
 object CalloutNotifier {
     const val CHANNEL_ID = "callout_alerts"
 
+    fun channelId(context: Context): String {
+        val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+            .getString("alert_tone_uri", null)
+        return CHANNEL_ID + "_" + (uri?.hashCode()?.toUInt()?.toString(16) ?: "default")
+    }
+
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+            val sound = prefs.getString("alert_tone_uri", null)?.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) }
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
             val channel = NotificationChannel(
-                CHANNEL_ID,
+                channelId(context),
                 "Callout alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
@@ -28,6 +37,7 @@ object CalloutNotifier {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 500, 250, 500)
                 setShowBadge(true)
+                setSound(sound, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             }
             context.getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
@@ -49,7 +59,7 @@ object CalloutNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId(context))
             .setSmallIcon(context.applicationInfo.icon)
             .setContentTitle("New team callout")
             .setContentText("Open Callout to review and respond.")
