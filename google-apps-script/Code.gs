@@ -21,6 +21,7 @@ function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'inviteCode', 'deviceToken', 'available', 'active']);
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
+  ensureColumn_(sheet_(TAB_MEMBERS), 'role');
   ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
   ensureSheet_(ss, TAB_RESPONSES, ['calloutId', 'memberId', 'status', 'updatedAt']);
   return 'Callout sheets are ready.';
@@ -48,6 +49,15 @@ function handle_(p) {
       case 'poll':
         result = poll_(p.memberId, p.deviceToken);
         break;
+      case 'commandList':
+        result = commandList_(p.memberId, p.deviceToken);
+        break;
+      case 'commandCreateCallout':
+        result = commandCreateCallout_(p.memberId, p.deviceToken, p.missionType, p.address);
+        break;
+      case 'commandCloseCallout':
+        result = commandCloseCallout_(p.memberId, p.deviceToken, p.calloutId);
+        break;
       case 'respond':
         result = respond_(p.memberId, p.deviceToken, p.calloutId, p.status);
         break;
@@ -67,6 +77,18 @@ function handle_(p) {
       case 'adminSetAvailability':
         requireAdmin_(p.adminKey);
         result = adminSetAvailability_(p.memberId, p.available);
+        break;
+      case 'adminSetRole':
+        requireAdmin_(p.adminKey);
+        result = adminSetRole_(p.memberId, p.role);
+        break;
+      case 'adminSetActive':
+        requireAdmin_(p.adminKey);
+        result = adminSetActive_(p.memberId, p.active);
+        break;
+      case 'adminReissueInvite':
+        requireAdmin_(p.adminKey);
+        result = adminReissueInvite_(p.memberId);
         break;
       case 'adminCreateCallout':
         requireAdmin_(p.adminKey);
@@ -101,7 +123,7 @@ function claimInvite_(inviteCode, deviceToken) {
   const headers = headers_(sheet);
   sheet.getRange(rowNumber, headers.indexOf('deviceToken') + 1).setValue(deviceToken);
   sheet.getRange(rowNumber, headers.indexOf('inviteCode') + 1).setValue('');
-  return { memberId: row.memberId, name: row.name };
+  return { memberId: row.memberId, name: row.name, role: row.role || 'member' };
 }
 
 function poll_(memberId, deviceToken) {
@@ -143,7 +165,7 @@ function adminCreateMember_(name) {
   if (!name) throw new Error('Member name required');
   const memberId = Utilities.getUuid();
   const inviteCode = randomCode_();
-  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true]);
+  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true, '', 'member']);
   return { memberId: memberId, name: name, inviteCode: inviteCode };
 }
 
@@ -226,11 +248,52 @@ function adminList_() {
   return {
     members: records_(sheet_(TAB_MEMBERS)).map(m => ({
       memberId: m.memberId, name: m.name, available: m.available,
-      registered: Boolean(m.deviceToken), active: m.active
+      registered: Boolean(m.deviceToken), active: m.active, role: m.role || 'member', invitePending: Boolean(m.inviteCode)
     })),
     callouts: records_(sheet_(TAB_CALLOUTS)),
     responses: records_(sheet_(TAB_RESPONSES))
   };
+}
+
+
+function adminSetRole_(memberId, role) {
+  const value = role === 'leader' ? 'leader' : 'member';
+  const sh = sheet_(TAB_MEMBERS), row = records_(sh).find(r => String(r.memberId) === String(memberId));
+  if (!row) throw new Error('Member not found');
+  sh.getRange(row._row, ensureColumn_(sh, 'role')).setValue(value);
+  return { memberId: memberId, role: value };
+}
+function adminSetActive_(memberId, active) {
+  const sh = sheet_(TAB_MEMBERS), row = records_(sh).find(r => String(r.memberId) === String(memberId));
+  if (!row) throw new Error('Member not found');
+  const value = String(active) === 'true' || active === true;
+  sh.getRange(row._row, headers_(sh).indexOf('active') + 1).setValue(value);
+  if (!value) sh.getRange(row._row, headers_(sh).indexOf('deviceToken') + 1).setValue('');
+  return { memberId: memberId, active: value };
+}
+function adminReissueInvite_(memberId) {
+  const sh = sheet_(TAB_MEMBERS), row = records_(sh).find(r => String(r.memberId) === String(memberId));
+  if (!row) throw new Error('Member not found');
+  const code = randomCode_(), h = headers_(sh);
+  sh.getRange(row._row, h.indexOf('inviteCode') + 1).setValue(code);
+  sh.getRange(row._row, h.indexOf('deviceToken') + 1).setValue('');
+  sh.getRange(row._row, h.indexOf('active') + 1).setValue(true);
+  return { memberId: memberId, inviteCode: code };
+}
+function requireLeader_(member) {
+  if (String(member.role || 'member') !== 'leader') throw new Error('Command access is restricted to Team Leaders');
+}
+function commandList_(memberId, deviceToken) {
+  const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
+  return adminList_();
+}
+function commandCreateCallout_(memberId, deviceToken, missionType, address) {
+  const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
+  return adminCreateCallout_(missionType, address);
+}
+function commandCloseCallout_(memberId, deviceToken, calloutId) {
+  const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
+  return adminCloseCallout_(calloutId);
 }
 
 function authenticatedMember_(memberId, deviceToken) {
