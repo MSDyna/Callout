@@ -1,6 +1,10 @@
 name: Build Android APK
 
 on:
+  push:
+    paths:
+      - 'app/src/main/java/com/quietsignal/callout/MainActivity.kt'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 jobs:
