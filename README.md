@@ -1,23 +1,32 @@
 # Callout
 
-A focused team callout and response workflow prototype.
+A focused team callout and response workflow. The current public website is a local-browser prototype; an Android APK and shared backend are under development.
 
-## Run locally
-Open `index.html` in a modern browser. No installation or server is required.
+## Current web prototype
 
-## Included in this prototype
-- Admin and Member views.
-- Create a callout using only mission type and meeting address.
-- Exclude members marked Unavailable from new callouts.
-- Simulate eligible members receiving the callout.
-- Member responses: Acknowledged, En Route, and On Scene.
-- Timestamped response roster and status counts for the admin.
-- Close an active callout.
+Open `index.html` in a modern browser. It uses local browser storage and fictional demo members.
 
-## Demo limitations
-This is a single-browser prototype using local browser storage and fictional members. It does not implement real accounts, authentication, encryption, push notifications, cross-device delivery, synchronization, or peer-to-peer networking. Admin and Member views share the same browser data to demonstrate the workflow.
+## Planned zero-cost Android architecture
 
-Do not enter real personnel information, mission details, meeting addresses, or other operational data. This prototype is not suitable for dispatch, emergency response, or real mission coordination.
+- Android APK built with Capacitor/native Android components.
+- Google Sheets for shared member, callout, and response records.
+- Google Apps Script web app as the free HTTPS API.
+- Native Android WorkManager polling to generate local notifications.
+- One-time invitation codes and device-based member sessions.
+- No SMS, no paid Firebase/Supabase tier, and no required paid hosting.
+
+## Development status
+
+The repository contains a first Google Apps Script backend and Android notification polling components. The Android application shell, invitation screens, administrator interface, response synchronization, and APK build pipeline are not yet complete.
+
+See:
+- `docs/GOOGLE_SHEETS_BACKEND.md`
+- `docs/ANDROID_NOTIFICATIONS.md`
+
+## Prototype limitations
+
+Google Sheets and Apps Script have quotas and execution limits. WorkManager polling is delayed/best-effort and is not instant push delivery. Do not use this prototype for emergency dispatch or sensitive operational information. It requires testing and review before any real-world operational use.
 
 ## Product scope
+
 Callouts only. No chat, GPS tracking, attachments, or general communications.
