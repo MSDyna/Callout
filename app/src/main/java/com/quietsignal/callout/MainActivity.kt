@@ -123,6 +123,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var fcmRegistered by remember { mutableStateOf(prefs.getBoolean("fcm_token_registered", false)) }
     var backendHealth by remember { mutableStateOf("Not checked") }
     var memberCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
+    var teamAvailability by remember { mutableStateOf(listOf<JSONObject>()) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -192,6 +193,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     val d = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
                     memberCallouts = d.optJSONArray("callouts").asObjects()
                     memberAvailable = d.optBoolean("available", true)
+                    val status = withContext(Dispatchers.IO) { api.get("memberStatusList", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                    teamAvailability = status.optJSONArray("members").asObjects()
                     backendHealth = "Connected"
                 } catch (_: Exception) { backendHealth = "Connection issue" }
                 delay(5_000)
@@ -436,6 +439,13 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(shape = RoundedCornerShape(50), color = if (systemReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, modifier = Modifier.size(9.dp)) {}
                         Text(if (systemReady) "System operational" else "Attention required", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text("TEAM AVAILABILITY", style = MaterialTheme.typography.titleSmall)
+                    teamAvailability.forEach { person ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(person.optString("name"))
+                            Text(if (person.optBoolean("available", false)) "Available" else "Unavailable", color = if (person.optBoolean("available", false)) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
