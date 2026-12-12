@@ -100,9 +100,6 @@ class MainActivity : ComponentActivity() {
             CalloutFirebaseMessagingService.refreshToken(this)
             CalloutNotifier.createChannel(this)
             CalloutNotificationScheduler.schedule(this)
-            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), 301)
-            }
         }
     }
 
@@ -194,7 +191,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     val d = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
                     memberCallouts = d.optJSONArray("callouts").asObjects()
                     memberAvailable = d.optBoolean("available", true)
-                } catch (_: Exception) { }
+                    backendHealth = "Connected"
+                } catch (_: Exception) { backendHealth = "Connection issue" }
                 delay(5_000)
             }
         }
