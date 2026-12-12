@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.work.*
@@ -70,6 +71,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var issuedInvite by remember { mutableStateOf("") }
     var memberCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember { CalloutApi() }
 
@@ -225,7 +227,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             deviceToken = token
                             prefs.edit().putString("member_id", memberId).putString("member_name", memberName)
                                 .putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
-                            getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                            context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
                                 .putString("member_id", memberId).putString("device_token", deviceToken)
                                 .putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
                             inviteCode = ""
@@ -239,7 +241,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         Button(onClick = { refreshMember() }, enabled = !busy) { Text("Refresh callouts") }
                         OutlinedButton(onClick = {
                             prefs.edit().remove("member_id").remove("member_name").remove("device_token").apply()
-                            getSharedPreferences("callout_notification_state", android.content.Context.MODE_PRIVATE).edit()
+                            context.getSharedPreferences("callout_notification_state", android.content.Context.MODE_PRIVATE).edit()
                                 .remove("member_id").remove("device_token").apply()
                             memberId = ""; memberName = ""; deviceToken = ""; memberCallouts = emptyList()
                             mode = "Member"
