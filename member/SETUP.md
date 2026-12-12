@@ -16,11 +16,11 @@ The iPhone member app is a Progressive Web App hosted on Firebase Hosting. It sh
 
 1. Open the existing **Callout Backend** Apps Script project.
 2. Replace `Code.gs` with the current `google-apps-script/Code.gs` from this repository.
-3. Save and run `setupCallout()` once if needed. It adds the `fcmPlatform` column without deleting existing member or token data.
+3. Save and run `setupCallout()` once. It creates the `Devices` sheet, migrates existing Android device tokens, and assigns an 8-digit access number to existing members without deleting their records.
 4. Deploy > Manage deployments > Edit the existing web app deployment, select a new version, and deploy.
 5. Keep the existing deployment URL unchanged. The Android app and web app use it.
 
-The backend now stores whether a member's FCM token belongs to Android or Web. Android tokens continue to receive Android-priority messages; web tokens receive a visible web notification with a link to the iPhone app.
+Each officer has one account identified by their name and unique 8-digit access number. They can sign in on Android, iPhone, or both. The `Devices` sheet stores each device session and push token separately, while availability stays on the member record and is shared across devices. Android tokens continue to receive Android-priority messages; web tokens receive a visible web notification with a link to the iPhone app.
 
 ## 3. Deploy the web app to Firebase Hosting
 
@@ -44,14 +44,14 @@ No Apple Developer membership is required for an iPhone Home Screen web app or i
 1. Open `https://callout-b7e33.web.app/` in Safari on iPhone (iOS/iPadOS 16.4 or later for web push).
 2. Tap Share > Add to Home Screen.
 3. Open Callout from the new Home Screen icon.
-4. Enter the member's one-time invitation code.
+4. Sign in using the officer's assigned name and 8-digit access number.
 5. Tap **Enable notifications** and allow the permission prompt.
 
 Push permission can only be requested from the installed Home Screen web app on iPhone. The web app must be opened at least once after installation.
 
 ## Current scope and limitations
 
-- Member invitation, availability, polling, responses, Team Leader callout creation, response roster, and callout closure use the existing backend.
+- Member name/access-number sign-in, shared availability, polling, responses, Team Leader callout creation, response roster, and callout closure use the same backend as Android.
 - Push is sent through Firebase Cloud Messaging; iPhone delivery uses Apple's Web Push service behind the scenes.
 - WARNO acknowledgment is recorded, but iPhone does not provide a supported web API to create a Clock alarm or deep-link directly to the new-alarm composer. The app prompts the member to open Clock and create the alarm manually.
 - Browser storage holds the member's device token. Treat the phone as a trusted device and sign out before handing it to someone else.
