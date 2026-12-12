@@ -17,6 +17,7 @@ const TAB_MEMBERS = 'Members';
 const TAB_CALLOUTS = 'Callouts';
 const TAB_RESPONSES = 'Responses';
 const TAB_DEVICES = 'Devices';
+const TAB_WARNO_REMINDERS = 'WarnoReminders';
 
 function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -34,6 +35,7 @@ function setupCallout() {
   ensureColumn_(sheet_(TAB_CALLOUTS), 'senderName');
   ensureColumn_(sheet_(TAB_CALLOUTS), 'senderMemberId');
   ensureSheet_(ss, TAB_RESPONSES, ['calloutId', 'memberId', 'status', 'updatedAt']);
+  ensureSheet_(ss, TAB_WARNO_REMINDERS, ['reminderId', 'memberId', 'deviceToken', 'calloutId', 'scheduledAt', 'triggerUid', 'status', 'createdAt']);
   return 'Callout sheets are ready.';
 }
 
@@ -82,6 +84,12 @@ function handle_(p) {
         break;
       case 'registerFcmToken':
         result = registerFcmToken_(p.memberId, p.deviceToken, p.fcmToken, p.platform);
+        break;
+      case 'scheduleWarnoReminder':
+        result = scheduleWarnoReminder_(p.memberId, p.deviceToken, p.calloutId, p.scheduledAt);
+        break;
+      case 'cancelWarnoReminder':
+        result = cancelWarnoReminder_(p.memberId, p.deviceToken, p.calloutId);
         break;
       case 'health':
         result = { status: 'ok', serverTime: new Date().toISOString() };
@@ -278,6 +286,100 @@ function sendCalloutPushes_(members, calloutId) {
     } catch (err) { failed++; }
   });
   return { sent: sent, failed: failed, configured: true };
+}
+
+
+function scheduleWarnoReminder_(memberId, deviceToken, calloutId, scheduledAt) {
+  const member = authenticatedMember_(memberId, deviceToken);
+  const callout = records_(sheet_(TAB_CALLOUTS)).find(c =>
+    String(c.calloutId) === String(calloutId) && String(c.status) === 'active' &&
+    String(c.missionType).toUpperCase() === 'WARNO' &&
+    parseJsonArray_(c.eligibleMemberIds).includes(String(memberId))
+  );
+  if (!callout) throw new Error('Active WARNO not found for this member');
+  const response = records_(sheet_(TAB_RESPONSES)).filter(r =>
+    String(r.calloutId) === String(calloutId) && String(r.memberId) === String(memberId)
+  ).sort((a,b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0];
+  if (!response || String(response.status).toLowerCase() !== 'acknowledged') {
+    throw new Error('Acknowledge the WARNO before setting a reminder');
+  }
+  const when = new Date(Number(scheduledAt));
+  if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now()) throw new Error('Choose a future date and time');
+  const device = records_(sheet_(TAB_DEVICES)).find(d =>
+    String(d.memberId) === String(memberId) && String(d.deviceToken) === String(deviceToken) &&
+    String(d.platform) === 'web' && String(d.fcmToken || '')
+  );
+  if (!device) throw new Error('Enable notifications on this iPhone before scheduling a reminder');
+  cancelWarnoReminder_(memberId, deviceToken, calloutId);
+  const trigger = ScriptApp.newTrigger('deliverWarnoReminder_').timeBased().at(when).create();
+  const sh = sheet_(TAB_WARNO_REMINDERS);
+  const reminderId = Utilities.getUuid();
+  sh.appendRow([reminderId, String(memberId), String(deviceToken), String(calloutId), when, trigger.getUniqueId(), 'scheduled', new Date()]);
+  return { scheduledAt: when.getTime(), reminderId: reminderId };
+}
+
+function cancelWarnoReminder_(memberId, deviceToken, calloutId) {
+  authenticatedMember_(memberId, deviceToken);
+  const sh = sheet_(TAB_WARNO_REMINDERS);
+  const rows = records_(sh).filter(r =>
+    String(r.memberId) === String(memberId) && String(r.deviceToken) === String(deviceToken) &&
+    String(r.calloutId) === String(calloutId) && String(r.status) === 'scheduled'
+  );
+  const ids = new Set(rows.map(r => String(r.triggerUid)));
+  ScriptApp.getProjectTriggers().forEach(t => { if (ids.has(String(t.getUniqueId()))) ScriptApp.deleteTrigger(t); });
+  rows.forEach(r => {
+    sh.getRange(r._row, headers_(sh).indexOf('status') + 1).setValue('cancelled');
+  });
+  return { cancelled: rows.length > 0 };
+}
+
+function deliverWarnoReminder_(event) {
+  const triggerUid = String(event && event.triggerUid || '');
+  if (!triggerUid) return;
+  const sh = sheet_(TAB_WARNO_REMINDERS);
+  const row = records_(sh).find(r => String(r.triggerUid) === triggerUid && String(r.status) === 'scheduled');
+  if (!row) return;
+  sh.getRange(row._row, headers_(sh).indexOf('status') + 1).setValue('sent');
+  const callout = records_(sheet_(TAB_CALLOUTS)).find(c =>
+    String(c.calloutId) === String(row.calloutId) && String(c.status) === 'active'
+  );
+  const response = records_(sheet_(TAB_RESPONSES)).filter(r =>
+    String(r.calloutId) === String(row.calloutId) && String(r.memberId) === String(row.memberId)
+  ).sort((a,b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0];
+  if (!callout || !response || String(response.status).toLowerCase() !== 'acknowledged') return;
+  const device = records_(sheet_(TAB_DEVICES)).find(d =>
+    String(d.memberId) === String(row.memberId) && String(d.deviceToken) === String(row.deviceToken) &&
+    String(d.platform) === 'web' && String(d.fcmToken || '')
+  );
+  if (!device) return;
+  const projectId = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID');
+  if (!projectId) throw new Error('FIREBASE_PROJECT_ID is not configured');
+  const endpoint = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send';
+  const message = {
+    token: String(device.fcmToken),
+    notification: { title: 'WARNO Reminder', body: 'Your scheduled WARNO reminder.' },
+    data: { calloutId: String(row.calloutId), event: 'warno_reminder' },
+    webpush: {
+      notification: {
+        title: 'WARNO Reminder',
+        body: 'Your scheduled WARNO reminder.',
+        icon: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg',
+        badge: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg',
+        tag: 'warno-' + String(row.calloutId),
+        requireInteraction: true
+      },
+      headers: { TTL: '86400', Urgency: 'high' },
+      fcmOptions: { link: 'https://quietsignal256.github.io/Callout/member/' }
+    }
+  };
+  const responsePush = UrlFetchApp.fetch(endpoint, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ message: message })
+  });
+  if (responsePush.getResponseCode() < 200 || responsePush.getResponseCode() >= 300) {
+    throw new Error('WARNO reminder push failed: HTTP ' + responsePush.getResponseCode() + ' ' + responsePush.getContentText());
+  }
 }
 
 function memberSetAvailability_(memberId, deviceToken, available) {
