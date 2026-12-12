@@ -18,7 +18,7 @@ import android.provider.Settings
 import android.provider.MediaStore
 import android.content.ContentValues
 import android.os.Environment
-import android.provider.AlarmClock
+import android.app.AlarmManager
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -430,27 +430,37 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 Text("Your response: " + call.optString("response", "Pending"))
                                 if (call.optString("missionType").equals("WARNO", ignoreCase = true) &&
                                     call.optString("response", "Pending").equals("Acknowledged", ignoreCase = true)) {
-                                    Text("Set an alarm to remind yourself of the WARNO.")
+                                    Text("Choose a time and Callout will schedule a reminder on this device.")
                                     OutlinedButton(
                                         onClick = {
                                             val now = java.util.Calendar.getInstance()
                                             android.app.TimePickerDialog(
                                                 context,
                                                 { _, hourOfDay, minute ->
-                                                    val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                                                        putExtra(AlarmClock.EXTRA_HOUR, hourOfDay)
-                                                        putExtra(AlarmClock.EXTRA_MINUTES, minute)
-                                                        putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
-                                                        putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                                    val scheduled = java.util.Calendar.getInstance().apply {
+                                                        set(java.util.Calendar.HOUR_OF_DAY, hourOfDay)
+                                                        set(java.util.Calendar.MINUTE, minute)
+                                                        set(java.util.Calendar.SECOND, 0)
+                                                        set(java.util.Calendar.MILLISECOND, 0)
+                                                        if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
                                                     }
                                                     try {
-                                                        context.startActivity(alarmIntent)
-                                                    } catch (_: Exception) {
-                                                        try {
-                                                            context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-                                                        } catch (_: Exception) {
-                                                            message = "Unable to open the alarm app. Please open Clock and set the WARNO alarm manually."
+                                                        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                                                        val alarmIntent = Intent(context, com.quietsignal.callout.notifications.CalloutWarnoAlarmReceiver::class.java)
+                                                        val pendingIntent = android.app.PendingIntent.getBroadcast(
+                                                            context, 8124, alarmIntent,
+                                                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                                        )
+                                                        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+                                                        if (exactAllowed) {
+                                                            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
+                                                        } else {
+                                                            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
                                                         }
+                                                        val timeLabel = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(scheduled.time)
+                                                        message = if (exactAllowed) "WARNO reminder scheduled for $timeLabel." else "WARNO reminder scheduled for about $timeLabel. Android may delay it because exact-alarm access is off."
+                                                    } catch (e: Exception) {
+                                                        message = "Could not schedule the WARNO reminder: " + (e.message ?: "unknown error")
                                                     }
                                                 },
                                                 now.get(java.util.Calendar.HOUR_OF_DAY),
@@ -461,7 +471,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Set WARNO Alarm") }
                                 }
-                                listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
+                                    listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                     Button(onClick = {
                                         runTask {
                                             val destination = call.optString("address").trim()
@@ -471,7 +481,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             CalloutNotifier.cancelCallout(context, call.optString("calloutId"))
                                             message = "Response recorded: " + result.optString("status", status)
                                             if (status == "Acknowledged" && call.optString("missionType").equals("WARNO", ignoreCase = true)) {
-                                                message = "WARNO acknowledged. Use the Set WARNO Alarm button on the callout to open your phone's alarm app."
+                                                message = "WARNO acknowledged. Set a reminder from the callout when you are ready."
                                             }
                                             if (status == "En Route" && destination.isNotBlank()) {
                                                 withContext(Dispatchers.Main) { openNavigation(context, destination, selectedMapPackage) }
