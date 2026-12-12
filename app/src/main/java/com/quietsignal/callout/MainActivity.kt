@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         registerCalloutNotificationSound()
+        CalloutNotifier.createWarnoChannel(this)
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
                     onMemberReady = {
                         CalloutNotificationScheduler.schedule(this)
                         CalloutNotifier.createChannel(this)
+                        CalloutNotifier.createWarnoChannel(this)
                         CalloutFirebaseMessagingService.refreshToken(this)
                     }
                 )
