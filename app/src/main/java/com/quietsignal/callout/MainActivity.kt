@@ -680,9 +680,12 @@ private fun BrandSplashScreen() {
                 modifier = Modifier.width(240.dp).height(98.dp)
             )
             Text(
-                "Michael South Dynamics",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFFEDF3F7)
+                "MICHAEL SOUTH DYNAMICS",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    letterSpacing = 2.2.sp
+                ),
+                color = Color(0xFFD8A84E)
             )
         }
     }
