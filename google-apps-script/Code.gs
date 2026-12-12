@@ -20,6 +20,7 @@ const TAB_RESPONSES = 'Responses';
 function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'inviteCode', 'deviceToken', 'available', 'active']);
+  ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
   ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
   ensureSheet_(ss, TAB_RESPONSES, ['calloutId', 'memberId', 'status', 'updatedAt']);
   return 'Callout sheets are ready.';
@@ -52,6 +53,12 @@ function handle_(p) {
         break;
       case 'memberSetAvailability':
         result = memberSetAvailability_(p.memberId, p.deviceToken, p.available);
+        break;
+      case 'registerFcmToken':
+        result = registerFcmToken_(p.memberId, p.deviceToken, p.fcmToken);
+        break;
+      case 'health':
+        result = { status: 'ok', serverTime: new Date().toISOString() };
         break;
       case 'adminCreateMember':
         requireAdmin_(p.adminKey);
@@ -140,6 +147,41 @@ function adminCreateMember_(name) {
   return { memberId: memberId, name: name, inviteCode: inviteCode };
 }
 
+function registerFcmToken_(memberId, deviceToken, fcmToken) {
+  if (!fcmToken) throw new Error('FCM token required');
+  const member = authenticatedMember_(memberId, deviceToken);
+  const sh = sheet_(TAB_MEMBERS);
+  const col = ensureColumn_(sh, 'fcmToken');
+  sh.getRange(member._row, col).setValue(String(fcmToken));
+  return { registered: true };
+}
+
+function sendCalloutPushes_(members, calloutId) {
+  const projectId = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID');
+  if (!projectId) return { sent: 0, failed: 0, configured: false };
+  const tokenMembers = members.filter(m => m.fcmToken);
+  if (!tokenMembers.length) return { sent: 0, failed: 0, configured: true };
+  let sent = 0, failed = 0;
+  const oauth = ScriptApp.getOAuthToken();
+  const endpoint = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send';
+  tokenMembers.forEach(member => {
+    try {
+      const response = UrlFetchApp.fetch(endpoint, {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + oauth },
+        payload: JSON.stringify({ message: {
+          token: String(member.fcmToken),
+          notification: { title: 'New team callout', body: 'Open Callout to review and respond.' },
+          data: { calloutId: String(calloutId), event: 'new_callout' },
+          android: { priority: 'HIGH', notification: { channel_id: 'callout_alerts', sound: 'default' } }
+        } })
+      });
+      if (response.getResponseCode() >= 200 && response.getResponseCode() < 300) sent++; else failed++;
+    } catch (err) { failed++; }
+  });
+  return { sent: sent, failed: failed, configured: true };
+}
+
 function memberSetAvailability_(memberId, deviceToken, available) {
   const member = authenticatedMember_(memberId, deviceToken);
   const value = String(available) === 'true' || available === true;
@@ -167,7 +209,8 @@ function adminCreateCallout_(missionType, address) {
   const calloutId = Utilities.getUuid();
   const createdAt = new Date();
   sheet_(TAB_CALLOUTS).appendRow([calloutId, missionType, address, createdAt, 'active', JSON.stringify(eligible)]);
-  return { calloutId: calloutId, eligibleCount: eligible.length, createdAt: createdAt.toISOString() };
+  const pushResult = sendCalloutPushes_(members, calloutId);
+  return { calloutId: calloutId, eligibleCount: eligible.length, pushSent: pushResult.sent, pushFailed: pushResult.failed, pushConfigured: pushResult.configured, createdAt: createdAt.toISOString() };
 }
 
 function adminCloseCallout_(calloutId) {
@@ -204,6 +247,14 @@ function requireAdmin_(provided) {
   if (!expected || String(provided || '') !== expected) throw new Error('Admin authorization failed');
 }
 
+function ensureColumn_(sh, name) {
+  const cols = headers_(sh);
+  const existing = cols.indexOf(name);
+  if (existing >= 0) return existing + 1;
+  const next = Math.max(1, sh.getLastColumn() + 1);
+  sh.getRange(1, next).setValue(name);
+  return next;
+}
 function ensureSheet_(ss, name, columns) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
