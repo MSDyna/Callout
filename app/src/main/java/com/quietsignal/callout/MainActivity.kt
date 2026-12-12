@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -196,7 +197,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = screen == "Member", onClick = { screen = "Member" }, label = { Text("Member") })
+                    FilterChip(selected = screen == "Member", onClick = { screen = "Member" }, label = { Text("Team") })
                     if (memberRole == "leader") FilterChip(selected = screen == "Command", onClick = { screen = "Command" }, label = { Text("Command") })
                 }
                 if (screen == "Command" && memberRole == "leader") {
@@ -287,7 +288,6 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Text("Callout uses periodic background checks. Background notification checks are less frequent because Android limits background work.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -295,7 +295,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
 @Composable
 private fun TopAppBarCompat(title: String, subtitle: String) {
     Surface(tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
