@@ -2,6 +2,15 @@ package com.quietsignal.callout.notifications
 
 import android.content.Context
 import android.util.Log
+import android.Manifest
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.Handler
+import android.os.Looper
+import android.os.Vibrator
+import android.os.VibrationEffect
+import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -13,6 +22,26 @@ import kotlinx.coroutines.launch
 
 /** Event-driven push delivery. Android/network conditions can still delay delivery. */
 class CalloutFirebaseMessagingService : FirebaseMessagingService() {
+
+    private fun flashCameraThreeTimes() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
+        val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val cameraId = cameraManager.cameraIdList.firstOrNull { id ->
+            cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return
+        val handler = Handler(Looper.getMainLooper())
+        val pattern = longArrayOf(0, 120, 120, 120, 120, 120, 400)
+        val startedAt = System.currentTimeMillis()
+        pattern.forEachIndexed { index, duration ->
+            handler.postDelayed({
+                try { cameraManager.setTorchMode(cameraId, index % 2 == 1) } catch (_: Exception) { }
+            }, pattern.take(index).sum())
+        }
+        handler.postDelayed({
+            try { cameraManager.setTorchMode(cameraId, false) } catch (_: Exception) { }
+        }, 1000)
+    }
+
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         registerToken(applicationContext, token)
@@ -21,7 +50,10 @@ class CalloutFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val id = message.data["calloutId"].orEmpty()
-        if (id.isNotBlank()) CalloutNotifier.showNewCallout(applicationContext, id)
+        if (id.isNotBlank()) {
+            CalloutNotifier.showNewCallout(applicationContext, id)
+            flashCameraThreeTimes()
+        }
     }
 
     companion object {
