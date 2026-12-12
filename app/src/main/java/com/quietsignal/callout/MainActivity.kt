@@ -544,3 +544,5 @@ private fun JSONArray?.asObjects(): List<JSONObject> {
     if (this == null) return emptyList()
     return (0 until length()).mapNotNull { optJSONObject(it) }
 }
+
+// Team Status UI update: show response state while a callout is active.
