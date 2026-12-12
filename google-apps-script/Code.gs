@@ -254,11 +254,11 @@ function sendCalloutPushes_(members, calloutId) {
           notification: {
             title: 'New team callout',
             body: 'Open Callout to review and respond.',
-            icon: 'https://callout-b7e33.web.app/callout-icon.svg',
-            badge: 'https://callout-b7e33.web.app/callout-icon.svg'
+            icon: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg',
+            badge: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg'
           },
           fcmOptions: {
-            link: 'https://callout-b7e33.web.app/'
+            link: 'https://quietsignal256.github.io/Callout/member/'
           }
         };
       } else {
