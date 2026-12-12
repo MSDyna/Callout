@@ -164,36 +164,6 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             }
         }
     }
-    LaunchedEffect(address) {
-        val query = address.trim()
-        if (query.length < 4) addressSuggestions = emptyList()
-        else {
-            delay(500)
-            if (address.trim() == query) {
-                addressSuggestions = withContext(Dispatchers.IO) {
-                    try {
-                        val url = URL("https://photon.komoot.io/api/?q=" + URLEncoder.encode(query, "UTF-8") + "&limit=5&lang=en")
-                        val conn = url.openConnection() as HttpURLConnection
-                        conn.connectTimeout = 8000
-                        conn.readTimeout = 8000
-                        try {
-                            val features = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("features")
-                            (0 until (features?.length() ?: 0)).mapNotNull { i ->
-                                val p = features?.optJSONObject(i)?.optJSONObject("properties") ?: return@mapNotNull null
-                                val street = p.optString("street").ifBlank { p.optString("name") }
-                                val number = p.optString("housenumber")
-                                listOf(listOf(number, street).filter { it.isNotBlank() }.joinToString(" "),
-                                    p.optString("city").ifBlank { p.optString("town").ifBlank { p.optString("village") } },
-                                    p.optString("state"), p.optString("postcode"), p.optString("country"))
-                                    .filter { it.isNotBlank() }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
-                            }.distinct()
-                        } finally { conn.disconnect() }
-                    } catch (_: Exception) { emptyList() }
-                }
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBarCompat(
