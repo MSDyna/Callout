@@ -654,12 +654,15 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.msd_logo),
-                    contentDescription = "MSD trademark",
-                    modifier = Modifier.width(112.dp).height(46.dp)
+                Text(
+                    "MSD™",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 28.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        letterSpacing = 4.sp
+                    ),
+                    color = Color(0xFFD8A84E)
                 )
-                Text("™", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AABB8))
             }
         }
     }
@@ -675,10 +678,14 @@ private fun BrandSplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.msd_logo),
-                contentDescription = "MSD logo",
-                modifier = Modifier.width(240.dp).height(98.dp)
+            Text(
+                "MSD",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 76.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    letterSpacing = 8.sp
+                ),
+                color = Color(0xFFD8A84E)
             )
             Text(
                 "MICHAEL SOUTH DYNAMICS",
@@ -686,7 +693,7 @@ private fun BrandSplashScreen() {
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     letterSpacing = 2.2.sp
                 ),
-                color = Color(0xFFD8A84E)
+                color = Color(0xFFEDF3F7)
             )
         }
     }
