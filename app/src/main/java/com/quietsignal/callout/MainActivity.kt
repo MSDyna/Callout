@@ -433,15 +433,30 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                     Text("Set an alarm to remind yourself of the WARNO.")
                                     OutlinedButton(
                                         onClick = {
-                                            val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                                                putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
-                                                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                                            }
-                                            try {
-                                                context.startActivity(alarmIntent)
-                                            } catch (_: Exception) {
-                                                message = "Unable to open the alarm app. Please open Clock and set an alarm manually."
-                                            }
+                                            val now = java.util.Calendar.getInstance()
+                                            android.app.TimePickerDialog(
+                                                context,
+                                                { _, hourOfDay, minute ->
+                                                    val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                                                        putExtra(AlarmClock.EXTRA_HOUR, hourOfDay)
+                                                        putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                                                        putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
+                                                        putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                                    }
+                                                    try {
+                                                        context.startActivity(alarmIntent)
+                                                    } catch (_: Exception) {
+                                                        try {
+                                                            context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+                                                        } catch (_: Exception) {
+                                                            message = "Unable to open the alarm app. Please open Clock and set the WARNO alarm manually."
+                                                        }
+                                                    }
+                                                },
+                                                now.get(java.util.Calendar.HOUR_OF_DAY),
+                                                now.get(java.util.Calendar.MINUTE),
+                                                false
+                                            ).show()
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Set WARNO Alarm") }
