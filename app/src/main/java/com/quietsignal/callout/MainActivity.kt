@@ -118,7 +118,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var memberName by remember { mutableStateOf(prefs.getString("member_name", "") ?: "") }
     var memberId by remember { mutableStateOf(prefs.getString("member_id", "") ?: "") }
     var deviceToken by remember { mutableStateOf(prefs.getString("device_token", "") ?: "") }
-    var inviteCode by remember { mutableStateOf("") }
+    var accessNumber by remember { mutableStateOf("") }
     var memberAvailable by remember { mutableStateOf(true) }
     var fcmRegistered by remember { mutableStateOf(prefs.getBoolean("fcm_token_registered", false)) }
     var backendHealth by remember { mutableStateOf("Not checked") }
@@ -227,21 +227,22 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
             if (memberId.isBlank()) {
-                Text("TEAM MEMBER REGISTRATION", style = MaterialTheme.typography.titleLarge)
-                Text("Register with the one-time invitation provided by your administrator.")
-                OutlinedTextField(memberName, { memberName = it }, label = { Text("Your name (for this device)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(inviteCode, { inviteCode = it }, label = { Text("Invitation code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("MEMBER SIGN IN", style = MaterialTheme.typography.titleLarge)
+                Text("Use the same officer name and 8-digit access number on every device.")
+                OutlinedTextField(memberName, { memberName = it }, label = { Text("Officer name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(accessNumber, { accessNumber = it.filter(Char::isDigit).take(8) }, label = { Text("8-digit access number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     runTask {
                         val token = UUID.randomUUID().toString() + UUID.randomUUID().toString()
-                        val d = withContext(Dispatchers.IO) { api.get("claimInvite", mapOf("inviteCode" to inviteCode.trim(), "deviceToken" to token)) }
+                        val d = withContext(Dispatchers.IO) { api.get("memberSignIn", mapOf("name" to memberName.trim(), "accessNumber" to accessNumber, "deviceToken" to token)) }
                         memberId = d.optString("memberId"); memberName = d.optString("name"); memberRole = d.optString("role", "member"); deviceToken = token
+                        memberAvailable = d.optBoolean("available", true)
                         prefs.edit().putString("member_id", memberId).putString("member_name", memberName).putString("member_role", memberRole).putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
                         context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit().putString("member_id", memberId).putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
-                        CalloutFirebaseMessagingService.refreshToken(context); inviteCode = ""; onMemberReady()
-                        message = if (memberRole == "leader") "Team Leader registration complete." else "Registration complete."
+                        CalloutFirebaseMessagingService.refreshToken(context); accessNumber = ""; onMemberReady()
+                        message = if (memberRole == "leader") "Signed in. Team Leader access enabled." else "Signed in successfully."
                     }
-                }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
+                }, enabled = !busy && memberName.isNotBlank() && accessNumber.length == 8, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
             } else if (screen == "Setup") {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val notificationsAllowed = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
