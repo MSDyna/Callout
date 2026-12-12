@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -42,7 +44,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFD8A84E),
+                    onPrimary = Color(0xFF17130B),
+                    primaryContainer = Color(0xFF302819),
+                    onPrimaryContainer = Color(0xFFF2D99E),
+                    secondary = Color(0xFF69A9E8),
+                    onSecondary = Color(0xFF071522),
+                    tertiary = Color(0xFF39B982),
+                    background = Color(0xFF0B1117),
+                    onBackground = Color(0xFFEDF3F7),
+                    surface = Color(0xFF14202B),
+                    onSurface = Color(0xFFEDF3F7),
+                    surfaceVariant = Color(0xFF1C2A37),
+                    onSurfaceVariant = Color(0xFF9AABB8),
+                    outline = Color(0xFF2B3B48),
+                    error = Color(0xFFE08B8B)
+                ),
+                shapes = Shapes(
+                    extraSmall = RoundedCornerShape(6.dp),
+                    small = RoundedCornerShape(10.dp),
+                    medium = RoundedCornerShape(14.dp),
+                    large = RoundedCornerShape(16.dp),
+                    extraLarge = RoundedCornerShape(20.dp)
+                )
+            ) {
                 CalloutApp(
                     prefs = prefs,
                     onMemberReady = {
