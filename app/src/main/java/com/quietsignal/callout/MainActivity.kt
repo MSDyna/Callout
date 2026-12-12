@@ -417,7 +417,8 @@ private fun openNavigation(context: Context, address: String, preferredPackage: 
     val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}"))
     try {
         if (preferredPackage.isNotBlank()) {
-            val preferred = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(address)}")).setPackage(preferredPackage)
+            val preferredUri = if (preferredPackage.contains("google", ignoreCase = true)) "google.navigation:q=${Uri.encode(address)}" else "geo:0,0?q=${Uri.encode(address)}"
+            val preferred = Intent(Intent.ACTION_VIEW, Uri.parse(preferredUri)).setPackage(preferredPackage)
             if (preferred.resolveActivity(context.packageManager) != null) {
                 context.startActivity(preferred)
                 return
