@@ -1,54 +1,40 @@
 # Android notification implementation
 
-This folder contains the first native Android notification components for Callout.
+Callout now uses a free Google Apps Script / Google Sheets endpoint for the prototype rather than Firebase.
 
 ## Behavior
 
-- Uses Android WorkManager for a network-constrained periodic background check.
-- Uses a 15-minute interval (Android's minimum periodic WorkManager interval).
-- Reads active callouts from Firestore and checks whether the signed-in member ID is in `eligibleMemberIds`.
-- Posts a high-importance local Android notification.
-- Uses a stable notification ID so repeat checks do not create duplicate notifications.
-- Keeps mission type and meeting address out of lock-screen notification text.
-- Opens the Callout activity with the callout document ID when tapped.
+- WorkManager performs a network-constrained background poll every 15 minutes (Android's minimum periodic interval).
+- The worker calls the deployed Apps Script `/exec` URL with the member ID and device token.
+- The Apps Script endpoint returns active callouts for which that member is eligible.
+- The worker posts a high-importance local Android notification for each callout it has not already notified about on that device.
+- Notification text is generic; mission type and address are not exposed on the lock screen.
+- Tapping the notification opens the app with the callout document ID.
 
 ## Required Android dependencies
 
-Add compatible versions of these dependencies to the Android app module:
-
 - `androidx.work:work-runtime-ktx`
 - `androidx.core:core-ktx`
-- `com.google.firebase:firebase-firestore`
-- `com.google.android.gms:play-services-tasks`
 
-The Android project must also apply the Google Services Gradle plugin and include the Firebase project's `google-services.json`.
+No Firebase SDK is required for this implementation.
+
+## Required manifest permissions
+
+Add these to the Android manifest:
+
+- `android.permission.INTERNET`
+- `android.permission.POST_NOTIFICATIONS` (runtime permission must also be requested on Android 13+)
 
 ## Integration
 
-1. Copy the Kotlin files in this folder into the Android app's package directory:
-   `app/src/main/java/com/quietsignal256/callout/notifications/`
-2. Confirm the app's launcher activity is `com.quietsignal256.callout.MainActivity`, or update the import in `CalloutNotifier.kt`.
-3. Call `CalloutNotifier.createChannel(this)` and `CalloutNotificationScheduler.schedule(this)` from the application startup path after Firebase is initialized.
-4. After a member accepts an invitation, save their stable member ID in the shared preferences file `callout_notification_state` under key `member_id`.
-5. Ensure Firestore documents follow the schema below.
-
-## Firestore callout schema expected by this worker
-
-Collection: `callouts`
-
-Each document:
-- `status`: string, `active` or `closed`
-- `createdAt`: Firestore Timestamp
-- `eligibleMemberIds`: array of stable member ID strings
-- `missionType`: string
-- `address`: string
-
-The worker intentionally does not display `missionType` or `address` in the notification.
+1. Copy Kotlin files into `app/src/main/java/com/quietsignal256/callout/notifications/`.
+2. Confirm `com.quietsignal256.callout.MainActivity` exists or update the import in `CalloutNotifier.kt`.
+3. Call `CalloutNotifier.createChannel(this)` and `CalloutNotificationScheduler.schedule(this)` after app startup and after member registration.
+4. Save the Apps Script `/exec` URL, member ID, and device token in private app preferences using the keys in `CalloutNotificationWorker.kt`.
+5. Request notification permission before expecting alerts.
 
 ## Important limitations
 
-This is a background polling fallback, not a server-pushed notification. WorkManager periodic jobs have a minimum 15-minute interval and Android controls the actual execution time. Battery saver, Doze, force-stop, missing network, notification permission, and OEM battery controls can delay or prevent alerts. A user force-stopping the app can prevent scheduled work until the app is opened again.
+This is periodic polling, not server-pushed delivery. WorkManager may run later than its 15-minute interval due to Doze, battery saver, OEM restrictions, missing connectivity, or Android scheduling. Force-stopping the app can prevent background work until the app is opened again. Sound and vibration depend on user/device settings.
 
-A high-importance local notification controls how Android presents an alert after the app detects it; it does not force the operating system or network to deliver the alert immediately. Sound and vibration are also subject to device settings and user permissions.
-
-The worker is an integration starter, not a complete production system. The existing web prototype still stores data in browser localStorage; it must be migrated to Firestore before this worker can observe real callouts. Member authentication, invitation issuance, membership revocation, and response synchronization are separate integration tasks.
+The worker is a first integration component, not a completed APK. The Android project shell, invitation UI, admin interface, response UI, and complete app-to-Sheets synchronization still need implementation. See `docs/GOOGLE_SHEETS_BACKEND.md`.
