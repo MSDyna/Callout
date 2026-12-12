@@ -7,11 +7,11 @@
 /* Android app visual language */
 :root{--bg:#0b1117;--panel:#14202b;--line:#2b3b48;--text:#edf3f7;--muted:#9aabb8;--gold:#d8a84e;--green:#39b982;--blue:#69a9e8}
 body{background:radial-gradient(760px 420px at 50% -18%,#203342 0%,transparent 68%),#0b1117;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-header{height:auto;min-height:76px;padding:12px max(18px,calc((100vw - 760px)/2));background:#14202bf2;border-bottom:1px solid #2b3b48;box-shadow:0 3px 16px #0003}
-.brand{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:.12em;color:#edf3f7}
+header{height:auto;min-height:76px;padding:12px max(18px,calc((100vw - 760px)/2));background:#14202bf2;border-bottom:1px solid #2b3b48;box-shadow:0 3px 16px #0003;position:sticky}
+.brand{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:.12em;color:#edf3f7;text-align:center}
 .brand-mark{width:42px;height:42px;display:grid;place-items:center;flex:none}
 .brand-mark svg{width:42px;height:42px;display:block}
-.brand-copy{display:flex;flex-direction:column;gap:1px}
+.brand-copy{display:flex;flex-direction:column;gap:1px}.brand-title{font-weight:900;letter-spacing:.14em}.web-version{margin-left:auto;color:#d8a84e;font-size:13px;font-weight:800;letter-spacing:.05em}
 .brand-subtitle{font-size:12px;letter-spacing:.02em;font-weight:500;color:#9aabb8}
 main{max-width:800px;margin:24px auto;padding:0 16px 48px}
 .page-heading{margin:24px 0 18px}
@@ -33,10 +33,10 @@ button:active{transform:scale(.985)}
 .invite{font-size:22px}
 .help{line-height:1.5}
 .toast{box-shadow:0 10px 30px #0006}
-@media(max-width:700px){header{padding:10px 16px}.brand{font-size:18px}.brand-mark,.brand-mark svg{width:38px;height:38px}main{margin:12px auto;padding:0 12px 36px}.title{font-size:24px}.card{padding:17px;border-radius:15px}.member-actions{width:100%}.member-actions button{flex:1}}
+@media(max-width:700px){header{padding:10px 16px}.brand{font-size:18px}.brand-mark{position:absolute;left:16px}.web-version{font-size:12px}.brand{font-size:18px}.brand-mark,.brand-mark svg{width:38px;height:38px}main{margin:12px auto;padding:0 12px 36px}.title{font-size:24px}.card{padding:17px;border-radius:15px}.member-actions{width:100%}.member-actions button{flex:1}}
 
 </style></head><body>
-<header><div class="brand"><span class="brand-mark"><svg viewBox="0 0 108 108" role="img" aria-label="Callout"><rect width="108" height="108" rx="22" fill="#0B1117"/><path fill="#D8A84E" d="M25 43h27l25-14q4-2 4 3v44q0 5-4 3L52 65H25q-4 0-4-4V47q0-4 4-4Z"/><path fill="#14202B" d="M28 48h21v12H28z"/><path fill="#D8A84E" d="M34 66h10l4 17q1 4-3 4h-5q-3 0-4-4zM87 40q9 14 0 28l-4-4q6-10 0-20zM94 32q13 22 0 44l-4-4q11-18 0-36z"/></svg></span><span class="brand-copy">CALLOUT<span class="brand-subtitle">Team response system · Admin portal</span></span></div><button id="logout" class="hidden">Sign out</button></header>
+<header><div class="brand"><span class="brand-mark"><svg viewBox="0 0 108 108" role="img" aria-label="Callout"><rect width="108" height="108" rx="22" fill="#0B1117"/><path fill="#D8A84E" d="M25 43h27l25-14q4-2 4 3v44q0 5-4 3L52 65H25q-4 0-4-4V47q0-4 4-4Z"/><path fill="#14202B" d="M28 48h21v12H28z"/><path fill="#D8A84E" d="M34 66h10l4 17q1 4-3 4h-5q-3 0-4-4zM87 40q9 14 0 28l-4-4q6-10 0-20zM94 32q13 22 0 44l-4-4q11-18 0-36z"/></svg></span><span class="brand-copy"><span class="brand-title">CALLOUT</span><span class="brand-subtitle">Team Response System</span></span></div><button id="logout" class="hidden">Sign out</button><span class="web-version">v1</span></header>
 <main><div class="page-heading"><div class="eyebrow">TEAM ADMINISTRATION</div><div class="title">Member Management</div><p class="muted">Create member accounts, assign Team Leader access, and manage invitations and account status.</p></div>
 <section id="login" class="card"><h2>Administrator access</h2><div class="field"><label>ADMINISTRATOR KEY</label><input id="adminKey" type="password" autocomplete="current-password" placeholder="Enter your administrator key"></div><button id="connect" class="primary">Connect to team</button><p class="help">Your key is held only in this browser session and is never included in the Android app.</p></section>
 <section id="dashboard" class="hidden">
