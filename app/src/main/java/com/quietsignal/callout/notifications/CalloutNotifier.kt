@@ -44,6 +44,10 @@ object CalloutNotifier {
         }
     }
 
+    fun cancelCallout(context: Context, calloutId: String) {
+        NotificationManagerCompat.from(context).cancel(calloutId.hashCode())
+    }
+
     fun showNewCallout(context: Context, calloutId: String) {
         createChannel(context)
 
