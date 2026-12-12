@@ -387,6 +387,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             val result = withContext(Dispatchers.IO) { api.get("respond", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "calloutId" to call.optString("calloutId"), "status" to status)) }
                                             val refreshed = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
                                             memberCallouts = refreshed.optJSONArray("callouts").asObjects()
+                                            CalloutNotifier.cancelCallout(context, call.optString("calloutId"))
                                             message = "Response recorded: " + result.optString("status", status)
                                             if (status == "En Route" && destination.isNotBlank()) {
                                                 withContext(Dispatchers.Main) { openNavigation(context, destination, selectedMapPackage) }
