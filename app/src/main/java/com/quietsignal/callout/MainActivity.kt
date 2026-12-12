@@ -315,13 +315,15 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }, enabled = !busy && mission.isNotBlank() && meeting.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Send callout") }
                     HorizontalDivider()
                     Text("Team response status", style = MaterialTheme.typography.titleMedium)
-                    commandCallouts.filter { it.optString("status") == "active" }.asReversed().forEach { call ->
+                    val activeCommandCallouts = commandCallouts.filter { it.optString("status") == "active" }
+                    activeCommandCallouts.asReversed().forEach { call ->
                         val id = call.optString("calloutId")
                         val eligible = try { JSONArray(call.optString("eligibleMemberIds", "[]")).let { a -> (0 until a.length()).map { a.optString(it) } } } catch (_: Exception) { emptyList<String>() }
                         val responses = commandResponses.filter { it.optString("calloutId") == id }
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(call.optString("missionType"), style = MaterialTheme.typography.titleMedium)
+                                if (call.optString("referenceNumber").isNotBlank()) Text("Reference: " + call.optString("referenceNumber"), style = MaterialTheme.typography.bodySmall)
                                 Text(call.optString("address"))
                                 if (call.optString("notes").isNotBlank()) Text("Notes: " + call.optString("notes"))
                                 Text("Status: " + call.optString("status"))
@@ -339,7 +341,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             }
                         }
                     }
-                    if (commandCallouts.isEmpty()) Text("No callouts have been created.")
+                    if (activeCommandCallouts.isEmpty()) Text("No active callouts.")
                 } else {
                     Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
                     Text("Signed in as " + memberName, style = MaterialTheme.typography.bodySmall)
@@ -374,6 +376,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(call.optString("missionType"), style = MaterialTheme.typography.titleLarge)
+                                if (call.optString("referenceNumber").isNotBlank()) Text("Reference: " + call.optString("referenceNumber"), style = MaterialTheme.typography.bodySmall)
                                 Text(call.optString("address"))
                                 if (call.optString("notes").isNotBlank()) Text("Notes: " + call.optString("notes"))
                                 Text("Your response: " + call.optString("response", "Pending"))
