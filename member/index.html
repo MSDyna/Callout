@@ -58,7 +58,7 @@ import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebase
 import { getMessaging, getToken, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 
 const API="https://script.google.com/macros/s/AKfycbyinUEsodejWWDqiO3DbKJvSDb58yCaSjR19Qz4VCX5O2lHgvq1wwV6LLy-O7nOoIOFQw/exec";
-const FIREBASE_CONFIG={apiKey:"AIzaSyC91iZG2Lz_TVkvj9qnZ_BtBUidurSF0i8",authDomain:"callout-b7e33.firebaseapp.com",projectId:"callout-b7e33",storageBucket:"callout-b7e33.firebasestorage.app",messagingSenderId:"232459665817",appId:"1:232459665817:web:e5e7f24ae4df2aa695308"};
+const FIREBASE_CONFIG={apiKey:"AIzaSyC91iZG2lz_TVkvi9qnZ_BtBUidurSFOi8",authDomain:"callout-b7e33.firebaseapp.com",projectId:"callout-b7e33",storageBucket:"callout-b7e33.firebasestorage.app",messagingSenderId:"232459665817",appId:"1:232459665817:web:e5e7f24ae4df2aa695308"};
 const VAPID_KEY="BKv17qC0zCmWP0_YSSMJcfffqTpXr45Aqr0XW9vhEyk5x8tr8g27t6Rq2mOOchiT3qssIv5y9mxCk91SkQ0Tgik";
 const $=id=>document.getElementById(id);let session=loadSession(),pollTimer=null,lastCallouts=[];
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2800);}
