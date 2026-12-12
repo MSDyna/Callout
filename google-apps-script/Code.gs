@@ -16,6 +16,7 @@
 const TAB_MEMBERS = 'Members';
 const TAB_CALLOUTS = 'Callouts';
 const TAB_RESPONSES = 'Responses';
+const TAB_DEVICES = 'Devices';
 
 function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -23,6 +24,10 @@ function setupCallout() {
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmPlatform');
   ensureColumn_(sheet_(TAB_MEMBERS), 'role');
+  ensureColumn_(sheet_(TAB_MEMBERS), 'accessNumber');
+  ensureSheet_(ss, TAB_DEVICES, ['memberId', 'deviceToken', 'fcmToken', 'platform', 'lastSeen']);
+  migrateLegacyDevices_();
+  assignMissingAccessNumbers_();
   ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
   ensureColumn_(sheet_(TAB_CALLOUTS), 'notes');
   ensureColumn_(sheet_(TAB_CALLOUTS), 'referenceNumber');
@@ -50,6 +55,12 @@ function handle_(p) {
     switch (action) {
       case 'claimInvite':
         result = claimInvite_(p.inviteCode, p.deviceToken);
+        break;
+      case 'memberSignIn':
+        result = memberSignIn_(p.name, p.accessNumber, p.deviceToken);
+        break;
+      case 'memberStatusList':
+        result = memberStatusList_(p.memberId, p.deviceToken);
         break;
       case 'poll':
         result = poll_(p.memberId, p.deviceToken);
@@ -131,6 +142,24 @@ function claimInvite_(inviteCode, deviceToken) {
   return { memberId: row.memberId, name: row.name, role: row.role || 'member' };
 }
 
+function memberSignIn_(name, accessNumber, deviceToken) {
+  const cleanName = String(name || '').trim().toLowerCase();
+  const cleanNumber = String(accessNumber || '').replace(/\D/g, '');
+  if (!cleanName || !/^\d{8}$/.test(cleanNumber) || !deviceToken) throw new Error('Enter your name and 8-digit access number');
+  const member = records_(sheet_(TAB_MEMBERS)).find(m => String(m.name || '').trim().toLowerCase() === cleanName && String(m.accessNumber || '') === cleanNumber && String(m.active) !== 'false');
+  if (!member) throw new Error('Name or access number is incorrect');
+  const devices = sheet_(TAB_DEVICES);
+  const existing = records_(devices).find(d => String(d.deviceToken) === String(deviceToken));
+  if (existing) {
+    devices.getRange(existing._row, headers_(devices).indexOf('memberId') + 1).setValue(member.memberId);
+    devices.getRange(existing._row, headers_(devices).indexOf('lastSeen') + 1).setValue(new Date());
+  } else devices.appendRow([member.memberId, String(deviceToken), '', 'android', new Date()]);
+  return { memberId: member.memberId, name: member.name, role: member.role || 'member', available: String(member.available) !== 'false' };
+}
+function memberStatusList_(memberId, deviceToken) {
+  authenticatedMember_(memberId, deviceToken);
+  return records_(sheet_(TAB_MEMBERS)).filter(m => String(m.active) !== 'false').map(m => ({name:String(m.name || ''),available:String(m.available) !== 'false'}));
+}
 function poll_(memberId, deviceToken) {
   const member = authenticatedMember_(memberId, deviceToken);
   if (String(member.active) === 'false' || String(member.available) === 'false') {
@@ -172,10 +201,10 @@ function respond_(memberId, deviceToken, calloutId, status) {
 function adminCreateMember_(name, role) {
   if (!name) throw new Error('Member name required');
   const memberId = Utilities.getUuid();
-  const inviteCode = randomCode_();
+  const accessNumber = generateAccessNumber_();
   const sh = sheet_(TAB_MEMBERS);
   const values = {
-    memberId: memberId, name: String(name).trim(), inviteCode: inviteCode,
+    memberId: memberId, name: String(name).trim(), inviteCode: '', accessNumber: accessNumber,
     deviceToken: '', available: true, active: true, fcmToken: '',
     role: role === 'leader' ? 'leader' : 'member'
   };
@@ -189,35 +218,38 @@ function adminCreateMember_(name, role) {
     if (index >= 0) row[index] = values[key];
   });
   sh.appendRow(row);
-  return { memberId: memberId, name: String(name).trim(), inviteCode: inviteCode, role: values.role };
+  return { memberId: memberId, name: String(name).trim(), accessNumber: accessNumber, role: values.role };
 }
 function registerFcmToken_(memberId, deviceToken, fcmToken, platform) {
   if (!fcmToken) throw new Error('FCM token required');
   const member = authenticatedMember_(memberId, deviceToken);
-  const sh = sheet_(TAB_MEMBERS);
-  const tokenCol = ensureColumn_(sh, 'fcmToken');
-  const platformCol = ensureColumn_(sh, 'fcmPlatform');
+  const sh = sheet_(TAB_DEVICES);
+  const device = records_(sh).find(d => String(d.deviceToken) === String(deviceToken));
+  if (!device) throw new Error('Device session not found');
+  const h = headers_(sh);
   const normalizedPlatform = String(platform || 'android').toLowerCase() === 'web' ? 'web' : 'android';
-  sh.getRange(member._row, tokenCol).setValue(String(fcmToken));
-  sh.getRange(member._row, platformCol).setValue(normalizedPlatform);
+  sh.getRange(device._row, h.indexOf('fcmToken') + 1).setValue(String(fcmToken));
+  sh.getRange(device._row, h.indexOf('platform') + 1).setValue(normalizedPlatform);
+  sh.getRange(device._row, h.indexOf('lastSeen') + 1).setValue(new Date());
   return { registered: true, platform: normalizedPlatform };
 }
 
 function sendCalloutPushes_(members, calloutId) {
   const projectId = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID');
   if (!projectId) return { sent: 0, failed: 0, configured: false };
-  const tokenMembers = members.filter(m => m.fcmToken);
+  const memberIds = members.map(m => String(m.memberId));
+  const tokenMembers = records_(sheet_(TAB_DEVICES)).filter(d => memberIds.includes(String(d.memberId)) && d.fcmToken);
   if (!tokenMembers.length) return { sent: 0, failed: 0, configured: true };
   let sent = 0, failed = 0;
   const oauth = ScriptApp.getOAuthToken();
   const endpoint = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send';
-  tokenMembers.forEach(member => {
+  tokenMembers.forEach(device => {
     try {
       const message = {
-        token: String(member.fcmToken),
+        token: String(device.fcmToken),
         data: { calloutId: String(calloutId), event: 'new_callout' }
       };
-      if (String(member.fcmPlatform || 'android') === 'web') {
+      if (String(device.platform || 'android') === 'web') {
         message.webpush = {
           notification: {
             title: 'New team callout',
@@ -264,7 +296,7 @@ function adminSetAvailability_(memberId, available) {
 function adminCreateCallout_(missionType, address, notes, senderName, senderMemberId) {
   if (!missionType || !address) throw new Error('Mission type and meeting address are required');
   const members = records_(sheet_(TAB_MEMBERS))
-    .filter(m => String(m.active) !== 'false' && String(m.available) !== 'false' && m.deviceToken);
+    .filter(m => String(m.active) !== 'false' && String(m.available) !== 'false' && records_(sheet_(TAB_DEVICES)).some(d => String(d.memberId) === String(m.memberId)));
   const eligible = members.map(m => String(m.memberId));
   if (!eligible.length) throw new Error('No registered, available members');
   const calloutId = Utilities.getUuid();
@@ -313,7 +345,7 @@ function adminList_() {
   return {
     members: records_(sheet_(TAB_MEMBERS)).map(m => ({
       memberId: m.memberId, name: m.name, available: m.available,
-      registered: Boolean(m.deviceToken), active: m.active, role: m.role || 'member', invitePending: Boolean(m.inviteCode)
+      registered: records_(sheet_(TAB_DEVICES)).some(d => String(d.memberId) === String(m.memberId)), active: m.active, role: m.role || 'member', accessNumber: m.accessNumber || ''
     })),
     callouts: records_(sheet_(TAB_CALLOUTS)),
     responses: records_(sheet_(TAB_RESPONSES))
@@ -333,17 +365,19 @@ function adminSetActive_(memberId, active) {
   if (!row) throw new Error('Member not found');
   const value = String(active) === 'true' || active === true;
   sh.getRange(row._row, headers_(sh).indexOf('active') + 1).setValue(value);
-  if (!value) sh.getRange(row._row, headers_(sh).indexOf('deviceToken') + 1).setValue('');
+  if (!value) {
+    const devices = sheet_(TAB_DEVICES);
+    records_(devices).filter(d => String(d.memberId) === String(memberId)).reverse().forEach(d => devices.deleteRow(d._row));
+  }
   return { memberId: memberId, active: value };
 }
 function adminReissueInvite_(memberId) {
   const sh = sheet_(TAB_MEMBERS), row = records_(sh).find(r => String(r.memberId) === String(memberId));
   if (!row) throw new Error('Member not found');
-  const code = randomCode_(), h = headers_(sh);
-  sh.getRange(row._row, h.indexOf('inviteCode') + 1).setValue(code);
-  sh.getRange(row._row, h.indexOf('deviceToken') + 1).setValue('');
+  const number = generateAccessNumber_(), h = headers_(sh);
+  sh.getRange(row._row, h.indexOf('accessNumber') + 1).setValue(number);
   sh.getRange(row._row, h.indexOf('active') + 1).setValue(true);
-  return { memberId: memberId, inviteCode: code };
+  return { memberId: memberId, accessNumber: number };
 }
 function requireLeader_(member) {
   if (String(member.role || 'member') !== 'leader') throw new Error('Command access is restricted to Team Leaders');
@@ -364,9 +398,10 @@ function commandCloseCallout_(memberId, deviceToken, calloutId) {
 function authenticatedMember_(memberId, deviceToken) {
   if (!memberId || !deviceToken) throw new Error('Member credentials required');
   const member = records_(sheet_(TAB_MEMBERS)).find(m => String(m.memberId) === String(memberId));
-  if (!member || String(member.deviceToken) !== String(deviceToken) || String(member.active) === 'false') {
-    throw new Error('Member device is not authorized');
-  }
+  const device = records_(sheet_(TAB_DEVICES)).find(d => String(d.memberId) === String(memberId) && String(d.deviceToken) === String(deviceToken));
+  if (!member || !device || String(member.active) === 'false') throw new Error('Member device is not authorized');
+  const deviceSheet = sheet_(TAB_DEVICES);
+  deviceSheet.getRange(device._row, headers_(deviceSheet).indexOf('lastSeen') + 1).setValue(new Date());
   return member;
 }
 
@@ -409,6 +444,23 @@ function records_(sh) {
 }
 function parseJsonArray_(value) {
   try { return JSON.parse(String(value || '[]')).map(String); } catch (_) { return []; }
+}
+function generateAccessNumber_() {
+  const used = new Set(records_(sheet_(TAB_MEMBERS)).map(m => String(m.accessNumber || '')));
+  let value = '';
+  do { value = String(Math.floor(10000000 + Math.random() * 90000000)); } while (used.has(value));
+  return value;
+}
+function assignMissingAccessNumbers_() {
+  const sh = sheet_(TAB_MEMBERS);
+  records_(sh).filter(m => !m.accessNumber).forEach(m => sh.getRange(m._row, ensureColumn_(sh, 'accessNumber')).setValue(generateAccessNumber_()));
+}
+function migrateLegacyDevices_() {
+  const members = sheet_(TAB_MEMBERS), devices = sheet_(TAB_DEVICES);
+  const known = new Set(records_(devices).map(d => String(d.deviceToken)));
+  records_(members).forEach(m => {
+    if (m.deviceToken && !known.has(String(m.deviceToken))) devices.appendRow([m.memberId, String(m.deviceToken), String(m.fcmToken || ''), String(m.fcmPlatform || 'android'), new Date()]);
+  });
 }
 function randomCode_() {
   return Utilities.getUuid().replace(/-/g, '').substring(0, 10).toUpperCase();
