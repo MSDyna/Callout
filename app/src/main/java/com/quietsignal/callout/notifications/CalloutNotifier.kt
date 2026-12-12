@@ -15,7 +15,8 @@ import com.quietsignal.callout.MainActivity
  * omitted from the lock-screen notification.
  */
 object CalloutNotifier {
-    const val CHANNEL_ID = "callout_alerts_v3"
+    // v4 creates a fresh channel so Android does not retain the old channel's sound.
+    const val CHANNEL_ID = "callout_alerts_v4"
 
     fun channelId(context: Context): String {
         val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
@@ -26,8 +27,9 @@ object CalloutNotifier {
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
-            val sound = prefs.getString("alert_tone_uri", null)?.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) }
-                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val customSound = prefs.getString("alert_tone_uri", null)?.takeIf { it.isNotBlank() }
+            val sound = customSound?.let { android.net.Uri.parse(it) }
+                ?: android.net.Uri.parse("android.resource://${context.packageName}/${com.quietsignal.callout.R.raw.police_search_warrant}")
             val channel = NotificationChannel(
                 channelId(context),
                 "Callout alerts",
