@@ -30,6 +30,7 @@ class CalloutNotificationWorker(
             val url = URL(endpoint + "?action=poll&memberId=" +
                 encode(memberId) + "&deviceToken=" + encode(deviceToken))
             val connection = (url.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
                 requestMethod = "GET"
                 connectTimeout = 15000
                 readTimeout = 20000
