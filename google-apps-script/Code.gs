@@ -158,7 +158,7 @@ function memberSignIn_(name, accessNumber, deviceToken) {
 }
 function memberStatusList_(memberId, deviceToken) {
   authenticatedMember_(memberId, deviceToken);
-  return records_(sheet_(TAB_MEMBERS)).filter(m => String(m.active) !== 'false').map(m => ({name:String(m.name || ''),available:String(m.available) !== 'false'}));
+  return { members: records_(sheet_(TAB_MEMBERS)).filter(m => String(m.active) !== 'false').map(m => ({name:String(m.name || ''),available:String(m.available) !== 'false'})) };
 }
 function poll_(memberId, deviceToken) {
   const member = authenticatedMember_(memberId, deviceToken);
