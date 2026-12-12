@@ -94,6 +94,13 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     val scope = rememberCoroutineScope()
     val api = remember { CalloutApi() }
 
+    LaunchedEffect(memberId) {
+        if (memberId.isNotBlank()) {
+            fcmRegistered = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+                .getBoolean("fcm_token_registered", false)
+        }
+    }
+
     fun runTask(block: suspend () -> Unit) {
         scope.launch {
             busy = true
@@ -344,16 +351,16 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Connection diagnostics", style = MaterialTheme.typography.titleMedium)
                             Text("Backend: $backendHealth")
-                            Text("Push token: ${if (fcmRegistered || prefs.getBoolean("fcm_token_registered", false)) "Registered" else "Not registered"}")
+                            Text("Push token: ${if (fcmRegistered || context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)) "Registered" else "Not registered"}")
                             Text("Notifications allowed: ${androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()}")
-                            Text("Foreground sync: every 15 seconds while this screen is open")
+                            Text("Foreground sync: every 5 seconds while this screen is open")
                             Text("Background fallback: Android may run checks less frequently")
                             TextButton(onClick = {
                                 runTask {
                                     val d = withContext(Dispatchers.IO) { api.get("health") }
                                     backendHealth = "Connected (${d.optString("serverTime")})"
                                     CalloutFirebaseMessagingService.refreshToken(context)
-                                    fcmRegistered = prefs.getBoolean("fcm_token_registered", false)
+                                    fcmRegistered = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)
                                 }
                             }, enabled = !busy) { Text("Run connection check") }
                         }
