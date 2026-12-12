@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
     companion object { const val PREFS = "callout_user_state" }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: () -> Unit) {
     var screen by remember { mutableStateOf(if (prefs.getString("member_id", "").orEmpty().isNotBlank() && prefs.getBoolean("setup_complete", false)) "Member" else "Setup") }
@@ -508,9 +509,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                                             singleLine = true,
                                                             modifier = Modifier.weight(1f)
                                                         )
-                                                        SegmentedButtonRow {
-                                                            SegmentedButton(selected = amPm == "AM", onClick = { amPm = "AM" }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)) { Text("AM") }
-                                                            SegmentedButton(selected = amPm == "PM", onClick = { amPm = "PM" }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)) { Text("PM") }
+                                                        Column {
+                                                            TextButton(onClick = { amPm = if (amPm == "AM") "PM" else "AM" }) { Text(amPm) }
                                                         }
                                                     }
                                                 }
