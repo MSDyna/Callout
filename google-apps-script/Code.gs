@@ -23,6 +23,7 @@ function setupCallout() {
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
   ensureColumn_(sheet_(TAB_MEMBERS), 'role');
   ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
+  ensureColumn_(sheet_(TAB_CALLOUTS), 'notes');
   ensureSheet_(ss, TAB_RESPONSES, ['calloutId', 'memberId', 'status', 'updatedAt']);
   return 'Callout sheets are ready.';
 }
@@ -53,7 +54,7 @@ function handle_(p) {
         result = commandList_(p.memberId, p.deviceToken);
         break;
       case 'commandCreateCallout':
-        result = commandCreateCallout_(p.memberId, p.deviceToken, p.missionType, p.address);
+        result = commandCreateCallout_(p.memberId, p.deviceToken, p.missionType, p.address, p.notes);
         break;
       case 'commandCloseCallout':
         result = commandCloseCallout_(p.memberId, p.deviceToken, p.calloutId);
@@ -142,6 +143,7 @@ function poll_(memberId, deviceToken) {
       calloutId: c.calloutId,
       missionType: c.missionType,
       address: c.address,
+      notes: c.notes || '',
       createdAt: c.createdAt,
       response: latestByCallout[c.calloutId] || 'Pending'
     }));
@@ -236,7 +238,7 @@ function adminSetAvailability_(memberId, available) {
   return { memberId: memberId, available: Boolean(available) };
 }
 
-function adminCreateCallout_(missionType, address) {
+function adminCreateCallout_(missionType, address, notes) {
   if (!missionType || !address) throw new Error('Mission type and meeting address are required');
   const members = records_(sheet_(TAB_MEMBERS))
     .filter(m => String(m.active) !== 'false' && String(m.available) !== 'false' && m.deviceToken);
@@ -244,7 +246,12 @@ function adminCreateCallout_(missionType, address) {
   if (!eligible.length) throw new Error('No registered, available members');
   const calloutId = Utilities.getUuid();
   const createdAt = new Date();
-  sheet_(TAB_CALLOUTS).appendRow([calloutId, missionType, address, createdAt, 'active', JSON.stringify(eligible)]);
+  const calloutSheet = sheet_(TAB_CALLOUTS);
+  const notesCol = ensureColumn_(calloutSheet, 'notes');
+  const calloutRow = [calloutId, missionType, address, createdAt, 'active', JSON.stringify(eligible)];
+  while (calloutRow.length < notesCol) calloutRow.push('');
+  calloutRow[notesCol - 1] = String(notes || '').trim();
+  calloutSheet.appendRow(calloutRow);
   const pushResult = sendCalloutPushes_(members, calloutId);
   return { calloutId: calloutId, eligibleCount: eligible.length, pushSent: pushResult.sent, pushFailed: pushResult.failed, pushConfigured: pushResult.configured, createdAt: createdAt.toISOString() };
 }
@@ -301,9 +308,9 @@ function commandList_(memberId, deviceToken) {
   const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
   return adminList_();
 }
-function commandCreateCallout_(memberId, deviceToken, missionType, address) {
+function commandCreateCallout_(memberId, deviceToken, missionType, address, notes) {
   const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
-  return adminCreateCallout_(missionType, address);
+  return adminCreateCallout_(missionType, address, notes);
 }
 function commandCloseCallout_(memberId, deviceToken, calloutId) {
   const member = authenticatedMember_(memberId, deviceToken); requireLeader_(member);
