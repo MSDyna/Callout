@@ -273,7 +273,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }
                     ringtonePicker.launch(pick)
                 }, modifier = Modifier.fillMaxWidth()) { Text("Alert tone · " + alertToneLabel) }
-                Button(onClick = { prefs.edit().putBoolean("setup_complete", true).apply(); screen = "Member"; CalloutNotifier.createChannel(context) }, enabled = notificationsAllowed && locationAllowed && dndAllowed, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+                Button(onClick = { prefs.edit().putBoolean("setup_complete", true).apply(); screen = "Member"; CalloutNotifier.createChannel(context) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
             } else {
                 if (memberRole == "leader") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -430,7 +430,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     val dndOk = Build.VERSION.SDK_INT < 23 || nm.isNotificationPolicyAccessGranted
                     val channelOk = Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CalloutNotifier.channelId(context))?.importance != NotificationManager.IMPORTANCE_NONE
                     val pushOk = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)
-                    val systemReady = backendHealth == "Connected" && notifOk && dndOk && channelOk && pushOk
+                    val systemReady = backendHealth == "Connected" && notifOk && channelOk && pushOk
                     Text("SYSTEM STATUS", style = MaterialTheme.typography.titleSmall)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(shape = RoundedCornerShape(50), color = if (systemReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, modifier = Modifier.size(9.dp)) {}
