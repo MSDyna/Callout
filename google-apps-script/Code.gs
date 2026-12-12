@@ -165,10 +165,24 @@ function adminCreateMember_(name, role) {
   if (!name) throw new Error('Member name required');
   const memberId = Utilities.getUuid();
   const inviteCode = randomCode_();
-  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true, '', role === 'leader' ? 'leader' : 'member']);
-  return { memberId: memberId, name: name, inviteCode: inviteCode };
+  const sh = sheet_(TAB_MEMBERS);
+  const values = {
+    memberId: memberId, name: String(name).trim(), inviteCode: inviteCode,
+    deviceToken: '', available: true, active: true, fcmToken: '',
+    role: role === 'leader' ? 'leader' : 'member'
+  };
+  ['memberId','name','inviteCode','deviceToken','available','active','role'].forEach(key => {
+    if (headers_(sh).indexOf(key) < 0) ensureColumn_(sh, key);
+  });
+  const h = headers_(sh);
+  const row = new Array(h.length).fill('');
+  Object.keys(values).forEach(key => {
+    const index = h.indexOf(key);
+    if (index >= 0) row[index] = values[key];
+  });
+  sh.appendRow(row);
+  return { memberId: memberId, name: String(name).trim(), inviteCode: inviteCode, role: values.role };
 }
-
 function registerFcmToken_(memberId, deviceToken, fcmToken) {
   if (!fcmToken) throw new Error('FCM token required');
   const member = authenticatedMember_(memberId, deviceToken);
