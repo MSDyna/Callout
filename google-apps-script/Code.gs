@@ -50,6 +50,9 @@ function handle_(p) {
       case 'respond':
         result = respond_(p.memberId, p.deviceToken, p.calloutId, p.status);
         break;
+      case 'memberSetAvailability':
+        result = memberSetAvailability_(p.memberId, p.deviceToken, p.available);
+        break;
       case 'adminCreateMember':
         requireAdmin_(p.adminKey);
         result = adminCreateMember_(p.name);
@@ -97,7 +100,7 @@ function claimInvite_(inviteCode, deviceToken) {
 function poll_(memberId, deviceToken) {
   const member = authenticatedMember_(memberId, deviceToken);
   if (String(member.active) === 'false' || String(member.available) === 'false') {
-    return { callouts: [] };
+    return { callouts: [], available: false };
   }
   const responses = records_(sheet_(TAB_RESPONSES));
   const latestByCallout = {};
@@ -113,7 +116,7 @@ function poll_(memberId, deviceToken) {
       createdAt: c.createdAt,
       response: latestByCallout[c.calloutId] || 'Pending'
     }));
-  return { callouts: callouts };
+  return { callouts: callouts, available: String(member.available) !== 'false' };
 }
 
 function respond_(memberId, deviceToken, calloutId, status) {
@@ -135,6 +138,15 @@ function adminCreateMember_(name) {
   const inviteCode = randomCode_();
   sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true]);
   return { memberId: memberId, name: name, inviteCode: inviteCode };
+}
+
+function memberSetAvailability_(memberId, deviceToken, available) {
+  const member = authenticatedMember_(memberId, deviceToken);
+  const value = String(available) === 'true' || available === true;
+  const sheet = sheet_(TAB_MEMBERS);
+  const headers = headers_(sheet);
+  sheet.getRange(member._row, headers.indexOf('available') + 1).setValue(value);
+  return { memberId: memberId, available: value };
 }
 
 function adminSetAvailability_(memberId, available) {
