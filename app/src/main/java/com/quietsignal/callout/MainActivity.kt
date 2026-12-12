@@ -450,46 +450,129 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 Text("Your response: " + call.optString("response", "Pending"))
                                 if (call.optString("missionType").equals("WARNO", ignoreCase = true) &&
                                     call.optString("response", "Pending").equals("Acknowledged", ignoreCase = true)) {
-                                    Text("Choose a time and Callout will schedule a reminder on this device.")
-                                    OutlinedButton(
-                                        onClick = {
-                                            val now = java.util.Calendar.getInstance()
-                                            android.app.TimePickerDialog(
-                                                context,
-                                                { _, hourOfDay, minute ->
-                                                    val scheduled = java.util.Calendar.getInstance().apply {
-                                                        set(java.util.Calendar.HOUR_OF_DAY, hourOfDay)
-                                                        set(java.util.Calendar.MINUTE, minute)
-                                                        set(java.util.Calendar.SECOND, 0)
-                                                        set(java.util.Calendar.MILLISECOND, 0)
-                                                        if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_YEAR, 1)
+                                    val reminderPrefs = context.getSharedPreferences("callout_warno_reminders", Context.MODE_PRIVATE)
+                                    val reminderKey = "scheduled_${call.optString("calloutId")}"
+                                    var scheduledAt by remember(call.optString("calloutId")) {
+                                        mutableStateOf(reminderPrefs.getLong(reminderKey, 0L))
+                                    }
+                                    var showScheduleDialog by remember(call.optString("calloutId")) { mutableStateOf(false) }
+                                    var showDatePicker by remember(call.optString("calloutId")) { mutableStateOf(false) }
+                                    var selectedDate by remember(call.optString("calloutId")) {
+                                        mutableStateOf(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) })
+                                    }
+                                    var hourText by remember(call.optString("calloutId")) { mutableStateOf("09") }
+                                    var minuteText by remember(call.optString("calloutId")) { mutableStateOf("00") }
+                                    var amPm by remember(call.optString("calloutId")) { mutableStateOf("AM") }
+                                    Text("Schedule Reminder", style = MaterialTheme.typography.titleMedium)
+                                    if (scheduledAt > System.currentTimeMillis()) {
+                                        val scheduledLabel = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(scheduledAt))
+                                        Text("Reminder set for $scheduledLabel", style = MaterialTheme.typography.bodyMedium)
+                                        OutlinedButton(onClick = {
+                                            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                                            val alarmIntent = Intent(context, com.quietsignal.callout.notifications.CalloutWarnoAlarmReceiver::class.java)
+                                            val pendingIntent = android.app.PendingIntent.getBroadcast(
+                                                context, 8124, alarmIntent,
+                                                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                            )
+                                            alarmManager.cancel(pendingIntent)
+                                            pendingIntent.cancel()
+                                            reminderPrefs.edit().remove(reminderKey).apply()
+                                            scheduledAt = 0L
+                                            message = "WARNO reminder canceled."
+                                        }, modifier = Modifier.fillMaxWidth()) { Text("Cancel Reminder") }
+                                    } else {
+                                        Button(onClick = { showScheduleDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Set Reminder") }
+                                    }
+                                    if (showScheduleDialog) {
+                                        AlertDialog(
+                                            onDismissRequest = { showScheduleDialog = false },
+                                            title = { Text("Schedule Reminder") },
+                                            text = {
+                                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                                                        Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(selectedDate.time))
                                                     }
-                                                    try {
-                                                        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                                                        val alarmIntent = Intent(context, com.quietsignal.callout.notifications.CalloutWarnoAlarmReceiver::class.java)
-                                                        val pendingIntent = android.app.PendingIntent.getBroadcast(
-                                                            context, 8124, alarmIntent,
-                                                            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        OutlinedTextField(
+                                                            value = hourText,
+                                                            onValueChange = { hourText = it.filter(Char::isDigit).take(2) },
+                                                            label = { Text("HH") },
+                                                            singleLine = true,
+                                                            modifier = Modifier.weight(1f)
                                                         )
-                                                        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
-                                                        if (exactAllowed) {
-                                                            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
-                                                        } else {
-                                                            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
+                                                        Text(":")
+                                                        OutlinedTextField(
+                                                            value = minuteText,
+                                                            onValueChange = { minuteText = it.filter(Char::isDigit).take(2) },
+                                                            label = { Text("MM") },
+                                                            singleLine = true,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        SegmentedButtonRow {
+                                                            SegmentedButton(selected = amPm == "AM", onClick = { amPm = "AM" }, shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)) { Text("AM") }
+                                                            SegmentedButton(selected = amPm == "PM", onClick = { amPm = "PM" }, shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)) { Text("PM") }
                                                         }
-                                                        val timeLabel = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(scheduled.time)
-                                                        message = if (exactAllowed) "WARNO reminder scheduled for $timeLabel." else "WARNO reminder scheduled for about $timeLabel. Android may delay it because exact-alarm access is off."
-                                                    } catch (e: Exception) {
-                                                        message = "Could not schedule the WARNO reminder: " + (e.message ?: "unknown error")
                                                     }
-                                                },
-                                                now.get(java.util.Calendar.HOUR_OF_DAY),
-                                                now.get(java.util.Calendar.MINUTE),
-                                                false
-                                            ).show()
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Set WARNO Alarm") }
+                                                }
+                                            },
+                                            confirmButton = {
+                                                TextButton(onClick = {
+                                                    val h = hourText.toIntOrNull()
+                                                    val m = minuteText.toIntOrNull()
+                                                    if (h == null || h !in 1..12 || m == null || m !in 0..59) {
+                                                        message = "Enter a valid time."
+                                                    } else {
+                                                        val hour24 = (h % 12) + if (amPm == "PM") 12 else 0
+                                                        val scheduled = (selectedDate.clone() as java.util.Calendar).apply {
+                                                            set(java.util.Calendar.HOUR_OF_DAY, hour24)
+                                                            set(java.util.Calendar.MINUTE, m)
+                                                            set(java.util.Calendar.SECOND, 0)
+                                                            set(java.util.Calendar.MILLISECOND, 0)
+                                                        }
+                                                        if (scheduled.timeInMillis <= System.currentTimeMillis()) {
+                                                            message = "Choose a future date and time."
+                                                        } else {
+                                                            try {
+                                                                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                                                                val alarmIntent = Intent(context, com.quietsignal.callout.notifications.CalloutWarnoAlarmReceiver::class.java)
+                                                                val pendingIntent = android.app.PendingIntent.getBroadcast(
+                                                                    context, 8124, alarmIntent,
+                                                                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                                                )
+                                                                val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+                                                                if (exactAllowed) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
+                                                                else alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, scheduled.timeInMillis, pendingIntent)
+                                                                scheduledAt = scheduled.timeInMillis
+                                                                reminderPrefs.edit().putLong(reminderKey, scheduledAt).apply()
+                                                                message = "WARNO reminder scheduled for " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(scheduled.time) + "."
+                                                                showScheduleDialog = false
+                                                            } catch (e: Exception) {
+                                                                message = "Could not schedule the WARNO reminder: " + (e.message ?: "unknown error")
+                                                            }
+                                                        }
+                                                    }
+                                                }) { Text("Schedule") }
+                                            },
+                                            dismissButton = { TextButton(onClick = { showScheduleDialog = false }) { Text("Cancel") } }
+                                        )
+                                    }
+                                    if (showDatePicker) {
+                                        val dateState = rememberDatePickerState(initialSelectedDateMillis = selectedDate.timeInMillis)
+                                        DatePickerDialog(
+                                            onDismissRequest = { showDatePicker = false },
+                                            confirmButton = {
+                                                TextButton(onClick = {
+                                                    dateState.selectedDateMillis?.let { millis ->
+                                                        selectedDate = java.util.Calendar.getInstance().apply {
+                                                            timeInMillis = millis
+                                                        }
+                                                    }
+                                                    showDatePicker = false
+                                                }) { Text("OK") }
+                                            },
+                                            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+                                        ) { DatePicker(state = dateState) }
+                                    }
                                 }
                                     listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                     Button(onClick = {
