@@ -349,6 +349,20 @@ private fun TopAppBarCompat(title: String, subtitle: String) {
     }
 }
 
+private fun openNavigation(context: Context, address: String) {
+    val navigationIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(address)}"))
+    val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}"))
+    try {
+        if (navigationIntent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(navigationIntent)
+        } else {
+            context.startActivity(Intent.createChooser(mapIntent, "Open meeting location"))
+        }
+    } catch (_: Exception) {
+        try { context.startActivity(Intent.createChooser(mapIntent, "Open meeting location")) } catch (_: Exception) { }
+    }
+}
+
 private fun JSONArray?.asObjects(): List<JSONObject> {
     if (this == null) return emptyList()
     return (0 until length()).mapNotNull { optJSONObject(it) }
