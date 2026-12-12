@@ -209,6 +209,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     Text("Team Leader · " + memberName, style = MaterialTheme.typography.bodySmall)
                     var mission by remember { mutableStateOf("") }
                     var meeting by remember { mutableStateOf("") }
+                    var notes by remember { mutableStateOf("") }
                     var addressSuggestions by remember { mutableStateOf(listOf<String>()) }
                     var menu by remember { mutableStateOf(false) }
                     LaunchedEffect(meeting) {
@@ -257,10 +258,19 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             }
                         }
                     }
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Notes (optional)") },
+                        placeholder = { Text("Additional callout details") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
                     Button(onClick = {
                         runTask {
-                            withContext(Dispatchers.IO) { api.get("commandCreateCallout", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "missionType" to mission, "address" to meeting.trim())) }
-                            mission = ""; meeting = ""
+                            withContext(Dispatchers.IO) { api.get("commandCreateCallout", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "missionType" to mission, "address" to meeting.trim(), "notes" to notes.trim())) }
+                            mission = ""; meeting = ""; notes = ""
                             val d = withContext(Dispatchers.IO) { api.get("commandList", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
                             commandMembers = d.optJSONArray("members").asObjects(); commandCallouts = d.optJSONArray("callouts").asObjects(); commandResponses = d.optJSONArray("responses").asObjects()
                             message = "Callout sent."
@@ -276,6 +286,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(call.optString("missionType"), style = MaterialTheme.typography.titleMedium)
                                 Text(call.optString("address"))
+                                if (call.optString("notes").isNotBlank()) Text("Notes: " + call.optString("notes"))
                                 Text("Status: " + call.optString("status"))
                                 commandMembers.filter { eligible.contains(it.optString("memberId")) }.forEach { person ->
                                     val response = responses.lastOrNull { it.optString("memberId") == person.optString("memberId") }
@@ -313,6 +324,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(call.optString("missionType"), style = MaterialTheme.typography.titleLarge)
                                 Text(call.optString("address"))
+                                if (call.optString("notes").isNotBlank()) Text("Notes: " + call.optString("notes"))
                                 Text("Your response: " + call.optString("response", "Pending"))
                                 listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                     Button(onClick = {
