@@ -366,7 +366,6 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts", style = MaterialTheme.typography.titleMedium)
-                            Text("Unavailable members are excluded from new callouts.", style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(checked = memberAvailable, onCheckedChange = { next ->
                             runTask {
@@ -428,7 +427,6 @@ private fun TopAppBarCompat(title: String, subtitle: String) {
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = Color(0xFFEDF3F7))
-                Text("Team Response System", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9AABB8))
             }
             Text("v1", style = MaterialTheme.typography.labelLarge, color = Color(0xFFD8A84E))
         }
