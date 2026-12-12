@@ -23,6 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.*
 import com.quietsignal.callout.notifications.CalloutNotificationScheduler
 import com.quietsignal.callout.notifications.CalloutNotificationWorker
+import com.quietsignal.callout.notifications.CalloutFirebaseMessagingService
+import com.quietsignal.callout.notifications.CalloutNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,12 +47,19 @@ class MainActivity : ComponentActivity() {
                     prefs = prefs,
                     onMemberReady = {
                         CalloutNotificationScheduler.schedule(this)
+                        CalloutNotifier.createChannel(this)
+                        CalloutFirebaseMessagingService.refreshToken(this)
                         if (Build.VERSION.SDK_INT >= 33) {
                             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 300)
                         }
                     }
                 )
             }
+        }
+        if (prefs.getString("member_id", "").orEmpty().isNotBlank()) {
+            CalloutFirebaseMessagingService.refreshToken(this)
+            CalloutNotifier.createChannel(this)
+            CalloutNotificationScheduler.schedule(this)
         }
     }
 
@@ -71,6 +80,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var missionMenuExpanded by remember { mutableStateOf(false) }
     var addressSuggestions by remember { mutableStateOf(listOf<String>()) }
     var memberAvailable by remember { mutableStateOf(true) }
+    var fcmRegistered by remember { mutableStateOf(prefs.getBoolean("fcm_token_registered", false)) }
+    var backendHealth by remember { mutableStateOf("Not checked") }
     var address by remember { mutableStateOf("") }
     var newMemberName by remember { mutableStateOf("") }
     var adminMembers by remember { mutableStateOf(listOf<JSONObject>()) }
@@ -321,6 +332,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
                                 .putString("member_id", memberId).putString("device_token", deviceToken)
                                 .putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
+                            CalloutFirebaseMessagingService.refreshToken(context)
                             inviteCode = ""
                             onMemberReady()
                             message = "Registration complete. This device is now linked to your account."
@@ -328,6 +340,24 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
                 } else {
                     Text("Signed in as $memberName")
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Connection diagnostics", style = MaterialTheme.typography.titleMedium)
+                            Text("Backend: $backendHealth")
+                            Text("Push token: ${if (fcmRegistered || prefs.getBoolean("fcm_token_registered", false)) "Registered" else "Not registered"}")
+                            Text("Notifications allowed: ${androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()}")
+                            Text("Foreground sync: every 15 seconds while this screen is open")
+                            Text("Background fallback: Android may run checks less frequently")
+                            TextButton(onClick = {
+                                runTask {
+                                    val d = withContext(Dispatchers.IO) { api.get("health") }
+                                    backendHealth = "Connected (${d.optString("serverTime")})"
+                                    CalloutFirebaseMessagingService.refreshToken(context)
+                                    fcmRegistered = prefs.getBoolean("fcm_token_registered", false)
+                                }
+                            }, enabled = !busy) { Text("Run connection check") }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts",
