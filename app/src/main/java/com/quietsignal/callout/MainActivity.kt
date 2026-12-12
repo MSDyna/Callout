@@ -160,16 +160,18 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val selectedUri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            val savedUri = if (selectedUri == null) null else withContext(Dispatchers.IO) {
-                importCalloutAlertSound(context, selectedUri)
-            }
-            if (selectedUri != null && savedUri == null) {
-                alertToneLabel = "Could not import selected sound"
-            } else {
-                context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
-                    .putString("alert_tone_uri", savedUri?.toString().orEmpty()).apply()
-                alertToneLabel = if (savedUri == null) "Default notification tone" else "Custom alert tone selected"
-                CalloutNotifier.createChannel(context)
+            scope.launch {
+                val savedUri = if (selectedUri == null) null else withContext(Dispatchers.IO) {
+                    importCalloutAlertSound(context, selectedUri)
+                }
+                if (selectedUri != null && savedUri == null) {
+                    alertToneLabel = "Could not import selected sound"
+                } else {
+                    context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                        .putString("alert_tone_uri", savedUri?.toString().orEmpty()).apply()
+                    alertToneLabel = if (savedUri == null) "Default notification tone" else "Custom alert tone selected"
+                    CalloutNotifier.createChannel(context)
+                }
             }
         }
     }
