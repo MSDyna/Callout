@@ -72,7 +72,7 @@ function handle_(p) {
         break;
       case 'adminCreateMember':
         requireAdmin_(p.adminKey);
-        result = adminCreateMember_(p.name);
+        result = adminCreateMember_(p.name, p.role);
         break;
       case 'adminSetAvailability':
         requireAdmin_(p.adminKey);
@@ -161,11 +161,11 @@ function respond_(memberId, deviceToken, calloutId, status) {
   return { status: status, updatedAt: new Date().toISOString() };
 }
 
-function adminCreateMember_(name) {
+function adminCreateMember_(name, role) {
   if (!name) throw new Error('Member name required');
   const memberId = Utilities.getUuid();
   const inviteCode = randomCode_();
-  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true, '', 'member']);
+  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true, '', role === 'leader' ? 'leader' : 'member']);
   return { memberId: memberId, name: name, inviteCode: inviteCode };
 }
 
