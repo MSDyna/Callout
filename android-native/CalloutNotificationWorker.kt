@@ -3,19 +3,17 @@ package com.quietsignal256.callout.notifications
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.google.android.gms.tasks.Tasks
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
-import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
- * Battery-conscious fallback notification checker.
+ * Free Google Apps Script / Google Sheets polling worker.
  *
- * Expected Firestore document fields:
- * - status: "active"
- * - createdAt: Firestore Timestamp
- * - eligibleMemberIds: array of member IDs
- * - missionType/address: deliberately NOT copied into notification text
+ * Required SharedPreferences:
+ * - callout_api_url: deployed Apps Script web-app URL
+ * - member_id: member ID returned by claimInvite
+ * - device_token: locally generated random device token
  */
 class CalloutNotificationWorker(
     appContext: Context,
@@ -24,38 +22,53 @@ class CalloutNotificationWorker(
 
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val endpoint = prefs.getString(KEY_API_URL, null) ?: return Result.failure()
         val memberId = prefs.getString(KEY_MEMBER_ID, null) ?: return Result.success()
-        val lastChecked = prefs.getLong(KEY_LAST_CHECKED, 0L)
-        val now = System.currentTimeMillis()
+        val deviceToken = prefs.getString(KEY_DEVICE_TOKEN, null) ?: return Result.success()
 
         return try {
-            val query = FirebaseFirestore.getInstance()
-                .collection("callouts")
-                .whereEqualTo("status", "active")
-                .whereGreaterThan("createdAt", com.google.firebase.Timestamp(
-                    lastChecked / 1000L, ((lastChecked % 1000L) * 1_000_000L).toInt()
-                ))
-                .orderBy("createdAt", Query.Direction.ASCENDING)
+            val url = URL(endpoint + "?action=poll&memberId=" +
+                encode(memberId) + "&deviceToken=" + encode(deviceToken))
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15000
+                readTimeout = 20000
+            }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            connection.disconnect()
 
-            val snapshot = Tasks.await(query.get(), 20, TimeUnit.SECONDS)
-            snapshot.documents.forEach { doc ->
-                val eligible = doc.get("eligibleMemberIds") as? List<*> ?: emptyList<Any>()
-                if (eligible.contains(memberId)) {
-                    CalloutNotifier.showNewCallout(applicationContext, doc.id)
+            val root = JSONObject(body)
+            if (!root.optBoolean("ok")) return Result.retry()
+            val callouts = root.getJSONObject("data").optJSONArray("callouts")
+                ?: return Result.success()
+
+            val notified = prefs.getStringSet(KEY_NOTIFIED_IDS, emptySet())?.toMutableSet()
+                ?: mutableSetOf()
+
+            for (i in 0 until callouts.length()) {
+                val callout = callouts.getJSONObject(i)
+                val id = callout.optString("calloutId")
+                if (id.isNotBlank() && !notified.contains(id)) {
+                    CalloutNotifier.showNewCallout(applicationContext, id)
+                    notified.add(id)
                 }
             }
 
-            prefs.edit().putLong(KEY_LAST_CHECKED, now).apply()
+            prefs.edit().putStringSet(KEY_NOTIFIED_IDS, notified).apply()
             Result.success()
         } catch (_: Exception) {
-            // Let WorkManager retry transient connectivity/backend failures.
             Result.retry()
         }
     }
 
+    private fun encode(value: String): String =
+        java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
+
     companion object {
         const val PREFS = "callout_notification_state"
+        const val KEY_API_URL = "callout_api_url"
         const val KEY_MEMBER_ID = "member_id"
-        const val KEY_LAST_CHECKED = "last_checked_epoch_ms"
+        const val KEY_DEVICE_TOKEN = "device_token"
+        const val KEY_NOTIFIED_IDS = "notified_callout_ids"
     }
 }
