@@ -77,5 +77,37 @@ iPhone web push requires the installed Home Screen web app and user permission. 
 - Keep secrets, tokens, operational details, and private keys out of GitHub.
 - Keep Firebase on Spark/free plan; do not enable billing.
 
+
+## Shared member accounts and availability (new work)
+Implemented in GitHub on 2026-12-12:
+- Members now receive a unique 8-digit access number when an administrator creates their account.
+- Android and iPhone PWA sign-in both use the officer's assigned name + 8-digit number.
+- Each device gets its own generated device token; the new `Devices` sheet stores one row per device with its own FCM token and platform.
+- Member availability remains on the single Members row and is therefore shared across devices.
+- Existing Android device tokens and FCM token/platform values are migrated from Members into Devices by `setupCallout()`.
+- Existing members are assigned access numbers by `setupCallout()` if they do not already have one.
+- Admin portal shows a simple **System Status** list with only officer name and Available/Unavailable; refreshes automatically every 15 seconds.
+- Admin roster displays the assigned access number; admin can reset the number without disconnecting already-signed-in devices.
+- Android member screen shows a simple team availability list under System Status.
+- Android and PWA sign-in code and Apps Script backend changes are committed; they are not deployed or runtime-tested yet.
+
+Relevant commits:
+- Backend shared accounts / device table: `1e1a6ef3cced9ccec4901992582cbaf9f1c95368`
+- Backend member status response shape: `6a45791c5940bca726d8fd48459973304d789b8e`
+- Admin status + member access number UI: `79305e6b307501a1dca433f4b85eea8770365053`, `0e6cc3a49a109b015ecd77dea6552db373732480`, `ed58e7c438d1ba294626b56a89f1de2adb448adf`
+- iPhone PWA name/number sign-in: `7c8f75c8f0b9ec7dbeafa3868f8cd3166386ca36`
+- Android name/number sign-in and status list: `4254d62dbbe270a608f2d0ac3a2425f41f553084`, `6d0f1d44473a738d7592cd16ab08e9c2cb5593a5`
+
+Deployment order for these changes:
+1. Back up the Google Sheet.
+2. Copy latest `google-apps-script/Code.gs` into the existing Apps Script project.
+3. Run `setupCallout()` once. This creates Devices, migrates existing device sessions/FCM tokens, and assigns missing access numbers. Verify member records and device rows before proceeding.
+4. Deploy a new version of the existing Apps Script web app, keeping the same /exec URL.
+5. Publish the updated Android app build for all users; old installed Android versions may continue to work with migrated device tokens, but new users need the updated build to sign in with name + number.
+6. Deploy Firebase Hosting after Firebase Web config and VAPID values are populated.
+7. Test a single test account on Android and iPhone: sign in on both, toggle availability on one, verify the other and System Status reflect it, then verify both device tokens receive callout pushes.
+
+Security note: an 8-digit numeric access number is a PIN-like shared secret, not strong authentication. Keep it private, limit access to trusted members, and do not use sensitive mission data until the backend is hardened and tested.
+
 ## Next session priority
 Resume with Firebase web app and VAPID configuration in member/SETUP.md. Deploy and test the updated Apps Script backend and Firebase Hosting. Then test with at least one Android and one iPhone.
