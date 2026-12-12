@@ -102,23 +102,13 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var commandResponses by remember { mutableStateOf(listOf<JSONObject>()) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var adminKey by remember { mutableStateOf("") }
     var memberName by remember { mutableStateOf(prefs.getString("member_name", "") ?: "") }
     var memberId by remember { mutableStateOf(prefs.getString("member_id", "") ?: "") }
     var deviceToken by remember { mutableStateOf(prefs.getString("device_token", "") ?: "") }
     var inviteCode by remember { mutableStateOf("") }
-    var missionType by remember { mutableStateOf("") }
-    var missionMenuExpanded by remember { mutableStateOf(false) }
-    var addressSuggestions by remember { mutableStateOf(listOf<String>()) }
     var memberAvailable by remember { mutableStateOf(true) }
     var fcmRegistered by remember { mutableStateOf(prefs.getBoolean("fcm_token_registered", false)) }
     var backendHealth by remember { mutableStateOf("Not checked") }
-    var address by remember { mutableStateOf("") }
-    var newMemberName by remember { mutableStateOf("") }
-    var adminMembers by remember { mutableStateOf(listOf<JSONObject>()) }
-    var adminCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
-    var adminResponses by remember { mutableStateOf(listOf<JSONObject>()) }
-    var issuedInvite by remember { mutableStateOf("") }
     var memberCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
 
     val context = LocalContext.current
@@ -139,13 +129,6 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             try { block() } catch (e: Exception) { message = e.message ?: "Something went wrong" }
             finally { busy = false }
         }
-    }
-
-    fun refreshAdmin() = runTask {
-        val data = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-        adminMembers = data.optJSONArray("members").asObjects()
-        adminCallouts = data.optJSONArray("callouts").asObjects()
-        adminResponses = data.optJSONArray("responses").asObjects()
     }
 
     fun refreshMember() = runTask {
