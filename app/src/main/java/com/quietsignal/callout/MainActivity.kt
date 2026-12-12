@@ -652,16 +652,20 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             Column(
                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Image(
+                    painter = painterResource(id = R.drawable.msd_logo),
+                    contentDescription = "MSD logo",
+                    modifier = Modifier.fillMaxWidth(0.42f).height(52.dp)
+                )
                 Text(
-                    "MSD™",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 28.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        letterSpacing = 4.sp
+                    "MICHAEL SOUTH DYNAMICS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        letterSpacing = 1.4.sp
                     ),
-                    color = Color(0xFFD8A84E)
+                    color = Color(0xFFF5F6F7)
                 )
             }
         }
