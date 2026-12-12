@@ -28,10 +28,6 @@ button{cursor:pointer;border:1px solid var(--line);border-radius:11px;padding:11
 <div><div class="brand">CALLOUT</div><div class="sub">Team Response System</div></div><div class="right">MEMBER APP</div>
 </header>
 <main>
-<section id="install" class="card hidden">
-<div class="eyebrow">INSTALL ON IPHONE</div><h2>Add Callout to your Home Screen</h2>
-<p class="muted">In Safari, tap Share, then Add to Home Screen. Open Callout from its new Home Screen icon to enable notifications.</p>
-</section>
 <section id="login" class="card">
 <div class="eyebrow">MEMBER ACCESS</div><h1>Sign in</h1><p class="muted">Use your assigned officer name and 8-digit access number.</p>
 <div class="field"><label>OFFICER NAME</label><input id="memberName" autocomplete="username" autocapitalize="words" placeholder="Your name"></div>
@@ -72,7 +68,7 @@ function clearSession(){session=null;localStorage.removeItem("callout_member_ses
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function api(action,values={}){const params=new URLSearchParams({action,...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,String(v)]))});const response=await fetch(API+"?"+params.toString(),{method:"GET",cache:"no-store"});const data=await response.json();if(!data.ok)throw new Error(data.error||"Request failed");return data.data||{}}
 function showLogin(){$("login").classList.remove("hidden");$("app").classList.add("hidden")}
-function showApp(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("welcome").textContent=session.name||"Callout";const leader=session.role==="leader";$("leaderPanel").classList.toggle("hidden",!leader);$("leaderRoster").classList.toggle("hidden",!leader);$("install").classList.toggle("hidden",isStandalone());refresh();if(leader)refreshRoster();if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(refresh,30000)}
+function showApp(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("welcome").textContent=session.name||"Callout";const leader=session.role==="leader";$("leaderPanel").classList.toggle("hidden",!leader);$("leaderRoster").classList.toggle("hidden",!leader);refresh();if(leader)refreshRoster();if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(refresh,30000)}
 function isStandalone(){return window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true}
 async function join(){const name=$("memberName").value.trim();const accessNumber=$("accessNumber").value.replace(/\D/g,"");if(!name||accessNumber.length!==8)return toast("Enter your name and 8-digit access number.");const token=crypto.randomUUID()+crypto.randomUUID();try{const d=await api("memberSignIn",{name,accessNumber,deviceToken:token});saveSession({memberId:d.memberId,deviceToken:token,name:d.name,role:d.role||"member",available:d.available!==false});showApp();toast("Signed in successfully.");}catch(e){toast(e.message)}}
 async function refresh(){if(!session)return;try{const d=await api("poll",{memberId:session.memberId,deviceToken:session.deviceToken});session.available=d.available!==false;$("availability").textContent=session.available?"Available":"Unavailable";$("availability").classList.toggle("green",session.available);$("availability").classList.toggle("danger",!session.available);renderCallouts(d.callouts||[])}catch(e){if(/not authorized/i.test(e.message)){clearSession();toast("This device is no longer authorized.")}else toast("Unable to refresh: "+e.message)}}
