@@ -13,7 +13,7 @@ import com.quietsignal.callout.MainActivity
  */
 class CalloutWarnoAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        CalloutNotifier.createChannel(context)
+        CalloutNotifier.createWarnoChannel(context)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -25,7 +25,7 @@ class CalloutWarnoAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CalloutNotifier.channelId(context))
+        val notification = NotificationCompat.Builder(context, CalloutNotifier.warnoChannelId(context))
             .setSmallIcon(context.applicationInfo.icon)
             .setContentTitle("WARNO Reminder")
             .setContentText("Your scheduled WARNO reminder.")
