@@ -1,4 +1,4 @@
-package com.quietsignal256.callout.notifications
+package com.quietsignal.callout.notifications
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.quietsignal256.callout.MainActivity
+import com.quietsignal.callout.MainActivity
 
 /**
  * Posts a generic alert. Mission type and meeting address are intentionally
