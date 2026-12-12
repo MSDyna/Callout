@@ -1,32 +1,35 @@
 # Callout
 
-A focused team callout and response workflow. The current public website is a local-browser prototype; an Android APK and shared backend are under development.
+A focused team callout and response workflow for Android.
 
-## Current web prototype
+## Android app
 
-Open `index.html` in a modern browser. It uses local browser storage and fictional demo members.
+The repository now includes an Android Studio Gradle project. It supports:
+- Administrator access using the private Apps Script `ADMIN_KEY`.
+- Creating members and one-time invitation codes.
+- Marking members available or unavailable.
+- Creating and closing callouts.
+- Member device registration with a one-time invitation.
+- Member responses: Acknowledged, En Route, and On Scene.
+- Background notification polling using Android WorkManager.
 
-## Planned zero-cost Android architecture
+## Backend
 
-- Android APK built with Capacitor/native Android components.
-- Google Sheets for shared member, callout, and response records.
-- Google Apps Script web app as the free HTTPS API.
-- Native Android WorkManager polling to generate local notifications.
-- One-time invitation codes and device-based member sessions.
-- No SMS, no paid Firebase/Supabase tier, and no required paid hosting.
+- Google Sheets stores members, callouts, and responses.
+- Google Apps Script provides the HTTPS API.
+- The Android app endpoint is configured in `android-native/BackendConfig.kt`.
+- Do not put the administrator key in source code or distribute it with the APK. It is entered in the administrator screen.
 
-## Development status
+## Build
 
-The repository contains a first Google Apps Script backend and Android notification polling components. The Android application shell, invitation screens, administrator interface, response synchronization, and APK build pipeline are not yet complete.
+Open this repository in Android Studio and build the `app` module, or use the GitHub Actions workflow **Build Android APK**. The workflow produces a debug APK artifact for testing.
 
-See:
-- `docs/GOOGLE_SHEETS_BACKEND.md`
-- `docs/ANDROID_NOTIFICATIONS.md`
+## Important limitations
 
-## Prototype limitations
+This is an early prototype, not an emergency dispatch platform. WorkManager checks periodically (minimum interval 15 minutes) and Android may delay work further; notifications are not instant or guaranteed. Google Sheets and Apps Script have quotas and execution limits. The current backend uses bearer-style device tokens and an administrator key, not strong enterprise authentication. Test with non-sensitive data and a small group before any operational reliance.
 
-Google Sheets and Apps Script have quotas and execution limits. WorkManager polling is delayed/best-effort and is not instant push delivery. Do not use this prototype for emergency dispatch or sensitive operational information. It requires testing and review before any real-world operational use.
+The public website remains a local-browser prototype and is separate from the shared Android backend.
 
-## Product scope
+## Scope
 
-Callouts only. No chat, GPS tracking, attachments, or general communications.
+Callouts only. No chat, GPS tracking, attachments, or general messaging.
