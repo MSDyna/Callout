@@ -15,7 +15,7 @@ import com.quietsignal.callout.MainActivity
  * omitted from the lock-screen notification.
  */
 object CalloutNotifier {
-    const val CHANNEL_ID = "callout_alerts"
+    const val CHANNEL_ID = "callout_alerts_v2"
 
     fun channelId(context: Context): String {
         val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
@@ -35,7 +35,7 @@ object CalloutNotifier {
             ).apply {
                 description = "Alerts when a new team callout is available"
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 250, 500)
+                vibrationPattern = longArrayOf(0, 180, 100, 180, 100, 180)
                 setShowBadge(true)
                 setSound(sound, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             }
@@ -72,7 +72,7 @@ object CalloutNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .setVibrate(longArrayOf(0, 500, 250, 500))
+            .setVibrate(longArrayOf(0, 180, 100, 180, 100, 180))
             .build()
 
         // Stable ID means repeat background checks update rather than duplicate
