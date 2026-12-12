@@ -37,6 +37,7 @@ object CalloutNotifier {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 180, 100, 180, 100, 180)
                 setShowBadge(true)
+                setBypassDnd(context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
                 setSound(sound, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             }
             context.getSystemService(NotificationManager::class.java)
