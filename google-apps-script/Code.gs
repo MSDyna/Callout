@@ -247,6 +247,10 @@ function sendCalloutPushes_(members, calloutId) {
     try {
       const message = {
         token: String(device.fcmToken),
+        notification: {
+          title: 'New team callout',
+          body: 'Open Callout to review and respond.'
+        },
         data: { calloutId: String(calloutId), event: 'new_callout' }
       };
       if (String(device.platform || 'android') === 'web') {
@@ -257,6 +261,7 @@ function sendCalloutPushes_(members, calloutId) {
             icon: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg',
             badge: 'https://quietsignal256.github.io/Callout/member/callout-icon.svg'
           },
+          headers: { TTL: '86400', Urgency: 'high' },
           fcmOptions: {
             link: 'https://quietsignal256.github.io/Callout/member/'
           }
