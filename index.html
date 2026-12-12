@@ -1,11 +1,43 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1117"><title>Callout | Member Administration</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1117"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" type="image/svg+xml" href="./callout-icon.svg"><title>Callout | Member Administration</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1117;--panel:#14202b;--line:#2b3b48;--text:#edf3f7;--muted:#9aabb8;--gold:#d8a84e;--green:#39b982;--blue:#69a9e8}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#1b2d3b,transparent 60%),var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}header{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1050px)/2));position:sticky;top:0;background:#0b1117ef;z-index:2}.brand{font-weight:900;letter-spacing:.1em}.mark{display:inline-grid;place-items:center;border:2px solid var(--gold);border-radius:9px;color:var(--gold);width:32px;height:32px;margin-right:9px}main{max-width:1050px;margin:32px auto;padding:0 18px 50px}.title{font-size:30px;font-weight:850;margin:4px 0}.muted,.help{color:var(--muted)}.help{font-size:12px}.card{background:linear-gradient(145deg,#17232e,#111a23);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.08em}input,select{width:100%;background:#0d151d;border:1px solid #344654;color:var(--text);border-radius:9px;padding:12px;font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:11px 15px;color:var(--text);background:#1c2a37;font:inherit;font-weight:750}button:disabled{opacity:.4}.primary{background:var(--gold);border-color:var(--gold);color:#17130b}.danger{background:#47272b;border-color:#774147}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button.active{background:#2a3b49;color:white;border-color:var(--gold)}.member{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:14px 0}.pill{font-size:11px;border-radius:20px;padding:4px 9px;background:#183b5a;color:#9bcfff}.pill.off{background:#30272b;color:#e1a9ad}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:0 0 auto}.member-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.member-actions select{width:auto;min-width:135px;padding:8px}.member-actions button{padding:8px 10px;font-size:12px}.invite{font-size:22px;color:var(--gold);font-weight:850;letter-spacing:.08em;word-break:break-all}.hidden{display:none!important}.toast{position:fixed;bottom:20px;right:20px;background:#20352d;border:1px solid #39765b;padding:13px 16px;border-radius:12px;display:none;max-width:360px}.toast.show{display:block}@media(max-width:700px){.grid{grid-template-columns:1fr}.member{grid-template-columns:1fr}.member-actions select{flex:1}}
+
+/* Android app visual language */
+:root{--bg:#0b1117;--panel:#14202b;--line:#2b3b48;--text:#edf3f7;--muted:#9aabb8;--gold:#d8a84e;--green:#39b982;--blue:#69a9e8}
+body{background:radial-gradient(760px 420px at 50% -18%,#203342 0%,transparent 68%),#0b1117;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{height:auto;min-height:76px;padding:12px max(18px,calc((100vw - 760px)/2));background:#14202bf2;border-bottom:1px solid #2b3b48;box-shadow:0 3px 16px #0003}
+.brand{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:.12em;color:#edf3f7}
+.brand-mark{width:42px;height:42px;display:grid;place-items:center;flex:none}
+.brand-mark svg{width:42px;height:42px;display:block}
+.brand-copy{display:flex;flex-direction:column;gap:1px}
+.brand-subtitle{font-size:12px;letter-spacing:.02em;font-weight:500;color:#9aabb8}
+main{max-width:800px;margin:24px auto;padding:0 16px 48px}
+.page-heading{margin:24px 0 18px}
+.page-heading .eyebrow{font-size:11px;font-weight:850;letter-spacing:.14em;color:#d8a84e}
+.title{font-size:26px;line-height:1.2;font-weight:850;margin:5px 0 7px}
+.card{background:linear-gradient(145deg,#17232e,#111a23);border:1px solid #2b3b48;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 8px 24px #00000014}
+.card h2{font-size:18px;margin:0 0 12px;font-weight:800}
+.tabs{display:flex;gap:8px;margin:18px 0 14px}
+.tabs button{border-radius:12px;background:#1c2a37;border:1px solid #2b3b48;padding:10px 16px}
+.tabs button.active{background:#302819;color:#f2d99e;border-color:#d8a84e}
+input,select{background:#0d151d;border:1px solid #344654;border-radius:10px;min-height:46px}
+button{border-radius:12px;transition:filter .15s,transform .15s}
+button:hover{filter:brightness(1.12)}
+button:active{transform:scale(.985)}
+.primary{background:#d8a84e;color:#17130b;border-color:#d8a84e}
+.pill{background:#183b5a;color:#9bcfff;padding:5px 10px;font-weight:750;letter-spacing:.04em}
+.pill.off{background:#30272b;color:#e1a9ad}
+.member{padding:15px 0}
+.invite{font-size:22px}
+.help{line-height:1.5}
+.toast{box-shadow:0 10px 30px #0006}
+@media(max-width:700px){header{padding:10px 16px}.brand{font-size:18px}.brand-mark,.brand-mark svg{width:38px;height:38px}main{margin:12px auto;padding:0 12px 36px}.title{font-size:24px}.card{padding:17px;border-radius:15px}.member-actions{width:100%}.member-actions button{flex:1}}
+
 </style></head><body>
-<header><div class="brand"><span class="mark">C</span>CALLOUT</div><button id="logout" class="hidden">Sign out</button></header>
-<main><div class="muted">TEAM ADMINISTRATION</div><div class="title">Member Management</div><p class="muted">Create member accounts, assign Team Leader access, and manage invitations and account status.</p>
+<header><div class="brand"><span class="brand-mark"><svg viewBox="0 0 108 108" role="img" aria-label="Callout"><rect width="108" height="108" rx="22" fill="#0B1117"/><path fill="#D8A84E" d="M25 43h27l25-14q4-2 4 3v44q0 5-4 3L52 65H25q-4 0-4-4V47q0-4 4-4Z"/><path fill="#14202B" d="M28 48h21v12H28z"/><path fill="#D8A84E" d="M34 66h10l4 17q1 4-3 4h-5q-3 0-4-4zM87 40q9 14 0 28l-4-4q6-10 0-20zM94 32q13 22 0 44l-4-4q11-18 0-36z"/></svg></span><span class="brand-copy">CALLOUT<span class="brand-subtitle">Team response system · Admin portal</span></span></div><button id="logout" class="hidden">Sign out</button></header>
+<main><div class="page-heading"><div class="eyebrow">TEAM ADMINISTRATION</div><div class="title">Member Management</div><p class="muted">Create member accounts, assign Team Leader access, and manage invitations and account status.</p></div>
 <section id="login" class="card"><h2>Administrator access</h2><div class="field"><label>ADMINISTRATOR KEY</label><input id="adminKey" type="password" autocomplete="current-password" placeholder="Enter your administrator key"></div><button id="connect" class="primary">Connect to team</button><p class="help">Your key is held only in this browser session and is never included in the Android app.</p></section>
 <section id="dashboard" class="hidden">
 <div class="tabs"><button class="active" id="membersTab">Members</button></div>
