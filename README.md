@@ -33,3 +33,12 @@ The public website remains a local-browser prototype and is separate from the sh
 ## Scope
 
 Callouts only. No chat, GPS tracking, attachments, or general messaging.
+
+
+## iPhone member web app (PWA)
+
+The `member/` directory contains an installable iPhone Home Screen web app. It uses the same Apps Script member accounts, invitations, roles, callouts, and responses as Android. Firebase Hosting is configured to publish only this directory, keeping source files and administration code out of the hosted member site.
+
+See [member/SETUP.md](member/SETUP.md) for Firebase Web App/VAPID configuration, Apps Script deployment, Firebase Hosting deployment, and iPhone installation steps.
+
+The iPhone web app supports web push on iOS/iPadOS 16.4 or later after the user adds it to the Home Screen and grants permission. Web push configuration is not complete until the Firebase Web App settings and public VAPID key are entered in the client and the updated Apps Script backend is deployed.
