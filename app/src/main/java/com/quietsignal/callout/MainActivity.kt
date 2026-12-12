@@ -15,6 +15,9 @@ import android.media.RingtoneManager
 import android.content.pm.PackageManager
 import android.app.NotificationManager
 import android.provider.Settings
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.os.Environment
 import android.provider.AlarmClock
 import java.time.Instant
 import java.time.ZoneId
@@ -59,6 +62,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        registerCalloutNotificationSound()
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         setContent {
             MaterialTheme(
@@ -552,3 +556,47 @@ private fun JSONArray?.asObjects(): List<JSONObject> {
 // WARNO alarm is offered as an explicit member action.
 
 // Build revision: optional WARNO alarm launcher action.
+
+
+/**
+ * Publishes the bundled alert into Android's shared notification-sound library
+ * so it appears in the system sound picker (Android 10+ scoped-storage API).
+ */
+private fun MainActivity.registerCalloutNotificationSound() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+
+    val resolver = contentResolver
+    val displayName = "Police Search Warrant.mp3"
+    val relativePath = Environment.DIRECTORY_NOTIFICATIONS + "/Callout"
+
+    val existing = resolver.query(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        arrayOf(MediaStore.Audio.Media._ID),
+        "${MediaStore.Audio.Media.DISPLAY_NAME}=? AND ${MediaStore.Audio.Media.RELATIVE_PATH}=?",
+        arrayOf(displayName, "$relativePath/"),
+        null
+    )
+    val alreadyInstalled = existing?.use { it.moveToFirst() } == true
+    if (alreadyInstalled) return
+
+    val values = ContentValues().apply {
+        put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+        put(MediaStore.Audio.Media.RELATIVE_PATH, "$relativePath/")
+        put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+        put(MediaStore.Audio.Media.IS_RINGTONE, 0)
+        put(MediaStore.Audio.Media.IS_ALARM, 0)
+        put(MediaStore.Audio.Media.IS_MUSIC, 0)
+    }
+
+    val soundUri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: return
+    try {
+        resources.openRawResource(R.raw.police_search_warrant).use { input ->
+            resolver.openOutputStream(soundUri)?.use { output -> input.copyTo(output) }
+                ?: throw IllegalStateException("Unable to write notification sound")
+        }
+    } catch (e: Exception) {
+        resolver.delete(soundUri, null, null)
+        android.util.Log.e("Callout", "Unable to register notification sound", e)
+    }
+}
