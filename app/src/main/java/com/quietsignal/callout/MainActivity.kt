@@ -707,14 +707,6 @@ private fun BrandSplashScreen() {
                 contentDescription = "MSD logo",
                 modifier = Modifier.fillMaxWidth(0.76f).height(122.dp)
             )
-            Text(
-                "MICHAEL SOUTH DYNAMICS",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    letterSpacing = 2.2.sp
-                ),
-                color = Color(0xFFF5F6F7)
-            )
         }
     }
 }
