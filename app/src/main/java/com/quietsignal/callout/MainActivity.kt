@@ -15,6 +15,7 @@ import android.media.RingtoneManager
 import android.content.pm.PackageManager
 import android.app.NotificationManager
 import android.provider.Settings
+import android.provider.AlarmClock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -314,7 +315,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     Box(Modifier.fillMaxWidth()) {
                         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (mission.isBlank()) "Select mission type" else mission) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            listOf("Warrant Service", "Barricaded Person", "Hostage Situation", "Active Shooter").forEach { item ->
+                            listOf("Warrant Service", "Barricaded Person", "Hostage Situation", "Active Shooter", "WARNO").forEach { item ->
                                 DropdownMenuItem(text = { Text(item) }, onClick = { mission = item; menu = false })
                             }
                         }
@@ -418,6 +419,24 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             memberCallouts = refreshed.optJSONArray("callouts").asObjects()
                                             CalloutNotifier.cancelCallout(context, call.optString("calloutId"))
                                             message = "Response recorded: " + result.optString("status", status)
+                                            if (status == "Acknowledged" && call.optString("missionType").equals("WARNO", ignoreCase = true)) {
+                                                val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                                                    putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
+                                                    putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                }
+                                                try {
+                                                    withContext(Dispatchers.Main) {
+                                                        if (alarmIntent.resolveActivity(context.packageManager) != null) {
+                                                            context.startActivity(alarmIntent)
+                                                        } else {
+                                                            message = "WARNO acknowledged. No compatible alarm app was found; set an alarm manually."
+                                                        }
+                                                    }
+                                                } catch (_: Exception) {
+                                                    message = "WARNO acknowledged. Open your Clock app and set an alarm manually."
+                                                }
+                                            }
                                             if (status == "En Route" && destination.isNotBlank()) {
                                                 withContext(Dispatchers.Main) { openNavigation(context, destination, selectedMapPackage) }
                                             }
