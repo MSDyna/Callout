@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.media.RingtoneManager
 import android.content.pm.PackageManager
+import android.app.NotificationManager
+import android.provider.Settings
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.platform.LocalContext
@@ -89,9 +92,6 @@ class MainActivity : ComponentActivity() {
                         CalloutNotificationScheduler.schedule(this)
                         CalloutNotifier.createChannel(this)
                         CalloutFirebaseMessagingService.refreshToken(this)
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA), 300)
-                        }
                     }
                 )
             }
@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: () -> Unit) {
-    var screen by remember { mutableStateOf("Member") }
+    var screen by remember { mutableStateOf(if (prefs.getString("member_id", "").orEmpty().isNotBlank() && prefs.getBoolean("setup_complete", false)) "Member" else "Setup") }
     var memberRole by remember { mutableStateOf(prefs.getString("member_role", "member") ?: "member") }
     var commandMembers by remember { mutableStateOf(listOf<JSONObject>()) }
     var commandCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
@@ -129,6 +129,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var showMapAppPicker by remember { mutableStateOf(false) }
     var selectedMapPackage by remember { mutableStateOf(prefs.getString("navigation_package", "") ?: "") }
     var alertToneLabel by remember { mutableStateOf(if ((context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", "") ?: "").isBlank()) "Default notification tone" else "Custom alert tone selected") }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
@@ -214,7 +215,8 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
         topBar = {
             TopAppBarCompat(
                 title = "CALLOUT",
-                subtitle = "Team response system"
+                subtitle = "Team response system",
+                onSettings = { if (memberId.isNotBlank()) screen = "Setup" }
             )
         }
     ) { padding ->
@@ -240,10 +242,44 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         message = if (memberRole == "leader") "Team Leader registration complete." else "Registration complete."
                     }
                 }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
+            } else if (screen == "Setup") {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                val notificationsAllowed = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                val locationAllowed = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val dndAllowed = Build.VERSION.SDK_INT < 23 || nm.isNotificationPolicyAccessGranted
+                val cameraAllowed = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                Text("SETTINGS", style = MaterialTheme.typography.titleLarge)
+                Text(memberName, style = MaterialTheme.typography.bodyMedium)
+                HorizontalDivider()
+                Text("NOTIFICATIONS", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Notifications"); Text(if (notificationsAllowed) "ON" else "OFF") }
+                Button(onClick = { if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, modifier = Modifier.fillMaxWidth()) { Text("Notification permission") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Do Not Disturb access"); Text(if (dndAllowed) "ON" else "OFF") }
+                Button(onClick = { if (Build.VERSION.SDK_INT >= 23) context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("Critical alert access") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Camera flash"); Text(if (cameraAllowed) "ON" else "OFF") }
+                Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA)) }, modifier = Modifier.fillMaxWidth()) { Text("Camera permission") }
+                HorizontalDivider()
+                Text("MAPS", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Location"); Text(if (locationAllowed) "ON" else "OFF") }
+                Button(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, modifier = Modifier.fillMaxWidth()) { Text("Location permission") }
+                OutlinedButton(onClick = { showMapAppPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Navigation app · " + (mapApps.firstOrNull { it.first == selectedMapPackage }?.second ?: "Ask every time")) }
+                OutlinedButton(onClick = {
+                    val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Callout alert tone")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", null)?.let { Uri.parse(it) })
+                    }
+                    ringtonePicker.launch(pick)
+                }, modifier = Modifier.fillMaxWidth()) { Text("Alert tone · " + alertToneLabel) }
+                Button(onClick = { prefs.edit().putBoolean("setup_complete", true).apply(); screen = "Member"; CalloutNotifier.createChannel(context) }, enabled = notificationsAllowed && locationAllowed && dndAllowed, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = screen == "Member", onClick = { screen = "Member" }, label = { Text("Team") })
-                    if (memberRole == "leader") FilterChip(selected = screen == "Command", onClick = { screen = "Command" }, label = { Text("Command") })
+                if (memberRole == "leader") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = screen == "Member", onClick = { screen = "Member" }, label = { Text("Callout") })
+                        FilterChip(selected = screen == "Command", onClick = { screen = "Command" }, label = { Text("Command") })
+                    }
                 }
                 if (screen == "Command" && memberRole == "leader") {
                     Text("COMMAND", style = MaterialTheme.typography.titleLarge)
@@ -349,20 +385,6 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 } else {
                     Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
                     Text(memberName, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
-                        val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Callout alert tone")
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", null)?.let { Uri.parse(it) })
-                        }
-                        ringtonePicker.launch(pick)
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Callout alert tone · " + alertToneLabel) }
-                    OutlinedButton(onClick = { showMapAppPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                        val mapLabel = mapApps.firstOrNull { it.first == selectedMapPackage }?.second ?: "Ask every time"
-                        Text("Navigation app · " + mapLabel)
-                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts", style = MaterialTheme.typography.titleMedium)
@@ -402,6 +424,18 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                         }
                     }
                     if (memberCallouts.isEmpty()) Text("No active callouts.")
+                    HorizontalDivider()
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val notifOk = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    val dndOk = Build.VERSION.SDK_INT < 23 || nm.isNotificationPolicyAccessGranted
+                    val channelOk = Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CalloutNotifier.channelId(context))?.importance != NotificationManager.IMPORTANCE_NONE
+                    val pushOk = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)
+                    val systemReady = backendHealth == "Connected" && notifOk && dndOk && channelOk && pushOk
+                    Text("SYSTEM STATUS", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = RoundedCornerShape(50), color = if (systemReady) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error, modifier = Modifier.size(9.dp)) {}
+                        Text(if (systemReady) "System operational" else "Attention required", style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -410,7 +444,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
 }
 
 @Composable
-private fun TopAppBarCompat(title: String, subtitle: String) {
+private fun TopAppBarCompat(title: String, subtitle: String, onSettings: () -> Unit) {
     Surface(tonalElevation = 3.dp, color = Color(0xFF14202B)) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -419,7 +453,7 @@ private fun TopAppBarCompat(title: String, subtitle: String) {
             Image(
                 painter = painterResource(id = R.drawable.ic_callout_foreground),
                 contentDescription = "Callout icon",
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp))
             )
             Column(
                 Modifier.weight(1f),
@@ -428,7 +462,7 @@ private fun TopAppBarCompat(title: String, subtitle: String) {
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = Color(0xFFEDF3F7))
             }
-            Text("v1", style = MaterialTheme.typography.labelLarge, color = Color(0xFFD8A84E))
+            TextButton(onClick = onSettings, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(42.dp)) { Text("⚙", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFD8A84E)) }
         }
     }
 }
