@@ -674,18 +674,34 @@ private fun BrandSplashScreen() {
         Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(Color(0xFF090D11), Color(0xFF15191D), Color(0xFF080B0E)),
+                    start = androidx.compose.ui.geometry.Offset.Zero,
+                    end = androidx.compose.ui.geometry.Offset(size.width, size.height)
+                )
+            )
+            val texture = java.util.Random(19)
+            repeat(900) {
+                val x = texture.nextFloat() * size.width
+                val y = texture.nextFloat() * size.height
+                val radius = 0.35f + texture.nextFloat() * 0.8f
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.018f),
+                    radius = radius,
+                    center = androidx.compose.ui.geometry.Offset(x, y)
+                )
+            }
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Text(
-                "MSD",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 76.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = 8.sp
-                ),
-                color = Color(0xFFD8A84E)
+            Image(
+                painter = painterResource(id = R.drawable.msd_logo),
+                contentDescription = "MSD logo",
+                modifier = Modifier.fillMaxWidth(0.76f).height(122.dp)
             )
             Text(
                 "MICHAEL SOUTH DYNAMICS",
@@ -693,7 +709,7 @@ private fun BrandSplashScreen() {
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     letterSpacing = 2.2.sp
                 ),
-                color = Color(0xFFEDF3F7)
+                color = Color(0xFFF5F6F7)
             )
         }
     }
