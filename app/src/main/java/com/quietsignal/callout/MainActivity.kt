@@ -2,6 +2,9 @@ package com.quietsignal.callout
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.location.Geocoder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,6 +38,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -205,7 +209,26 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     Text("Team Leader · " + memberName, style = MaterialTheme.typography.bodySmall)
                     var mission by remember { mutableStateOf("") }
                     var meeting by remember { mutableStateOf("") }
+                    var addressSuggestions by remember { mutableStateOf(listOf<String>()) }
                     var menu by remember { mutableStateOf(false) }
+                    LaunchedEffect(meeting) {
+                        val query = meeting.trim()
+                        if (query.length < 4) {
+                            addressSuggestions = emptyList()
+                        } else {
+                            delay(450)
+                            addressSuggestions = withContext(Dispatchers.IO) {
+                                try {
+                                    if (!Geocoder.isPresent()) emptyList()
+                                    else Geocoder(context, Locale.getDefault())
+                                        .getFromLocationName(query, 5)
+                                        ?.mapNotNull { it.getAddressLine(0) }
+                                        ?.distinct()
+                                        ?: emptyList()
+                                } catch (_: Exception) { emptyList() }
+                            }
+                        }
+                    }
                     Box(Modifier.fillMaxWidth()) {
                         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (mission.isBlank()) "Select mission type" else mission) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -214,7 +237,26 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                             }
                         }
                     }
-                    OutlinedTextField(meeting, { meeting = it }, label = { Text("Meeting address") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = meeting,
+                        onValueChange = { meeting = it },
+                        label = { Text("Meeting address") },
+                        placeholder = { Text("Start typing an address") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    if (addressSuggestions.isNotEmpty()) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column {
+                                addressSuggestions.forEach { suggestion ->
+                                    DropdownMenuItem(
+                                        text = { Text(suggestion) },
+                                        onClick = { meeting = suggestion; addressSuggestions = emptyList() }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Button(onClick = {
                         runTask {
                             withContext(Dispatchers.IO) { api.get("commandCreateCallout", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "missionType" to mission, "address" to meeting.trim())) }
@@ -275,9 +317,14 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                     Button(onClick = {
                                         runTask {
+                                            val destination = call.optString("address").trim()
                                             val result = withContext(Dispatchers.IO) { api.get("respond", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "calloutId" to call.optString("calloutId"), "status" to status)) }
                                             val refreshed = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
-                                            memberCallouts = refreshed.optJSONArray("callouts").asObjects(); message = "Response recorded: " + result.optString("status", status)
+                                            memberCallouts = refreshed.optJSONArray("callouts").asObjects()
+                                            message = "Response recorded: " + result.optString("status", status)
+                                            if (status == "En Route" && destination.isNotBlank()) {
+                                                withContext(Dispatchers.Main) { openNavigation(context, destination) }
+                                            }
                                         }
                                     }, enabled = !busy && call.optString("response", "Pending") != "On Scene", modifier = Modifier.fillMaxWidth()) { Text(status) }
                                 }
