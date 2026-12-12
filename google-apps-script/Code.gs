@@ -142,7 +142,7 @@ function adminSetAvailability_(memberId, available) {
   const row = records_(sheet).find(r => String(r.memberId) === String(memberId));
   if (!row) throw new Error('Member not found');
   const headers = headers_(sheet);
-  sheet.getRange(row._row, headers.indexOf('available') + 1).setValue(Boolean(available));
+  sheet.getRange(row._row, headers.indexOf('available') + 1).setValue(String(available) === 'true' || available === true);
   return { memberId: memberId, available: Boolean(available) };
 }
 
