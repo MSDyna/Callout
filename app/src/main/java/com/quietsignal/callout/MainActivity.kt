@@ -65,7 +65,24 @@ class MainActivity : ComponentActivity() {
         registerCalloutNotificationSound()
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         setContent {
-            MaterialTheme(
+            var showBrandSplash by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(2_000)
+                showBrandSplash = false
+            }
+            if (showBrandSplash) {
+                MaterialTheme(
+                    colorScheme = darkColorScheme(
+                        background = Color(0xFF0B1117),
+                        onBackground = Color(0xFFEDF3F7),
+                        surface = Color(0xFF14202B),
+                        onSurface = Color(0xFFEDF3F7)
+                    )
+                ) {
+                    BrandSplashScreen()
+                }
+            } else {
+                MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Color(0xFFD8A84E),
                     onPrimary = Color(0xFF17130B),
@@ -99,6 +116,7 @@ class MainActivity : ComponentActivity() {
                         CalloutFirebaseMessagingService.refreshToken(this)
                     }
                 )
+                }
             }
         }
         if (prefs.getString("member_id", "").orEmpty().isNotBlank()) {
@@ -630,6 +648,42 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 }
             }
             Spacer(Modifier.height(24.dp))
+            Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.msd_logo),
+                    contentDescription = "MSD trademark",
+                    modifier = Modifier.width(112.dp).height(46.dp)
+                )
+                Text("™", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AABB8))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandSplashScreen() {
+    Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.msd_logo),
+                contentDescription = "MSD logo",
+                modifier = Modifier.width(240.dp).height(98.dp)
+            )
+            Text(
+                "Michael South Developments",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFFEDF3F7)
+            )
         }
     }
 }
