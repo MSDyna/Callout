@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "232459665817",
+    "project_id": "callout-b7e33",
+    "storage_bucket": "callout-b7e33.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:232459665817:android:0850193bd665fa1c695308",
+        "android_client_info": {
+          "package_name": "com.quietsignal.callout"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBx4EcKGab2nQf2QXgUiUvnGYjFNXWhgCk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
