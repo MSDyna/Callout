@@ -258,8 +258,9 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             )
         }
     ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(18.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().padding(18.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -648,27 +649,17 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.msd_logo),
-                    contentDescription = "MSD logo",
-                    modifier = Modifier.fillMaxWidth(0.42f).height(52.dp)
-                )
-                Text(
-                    "MICHAEL SOUTH DYNAMICS",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        letterSpacing = 1.4.sp
-                    ),
-                    color = Color(0xFFF5F6F7)
-                )
-            }
+            Spacer(Modifier.height(64.dp))
         }
+        Image(
+            painter = painterResource(id = R.drawable.msd_logo),
+            contentDescription = "MSD logo",
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+                .width(82.dp)
+                .height(34.dp)
+        )
     }
 }
 
