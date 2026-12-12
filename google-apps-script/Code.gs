@@ -21,6 +21,7 @@ function setupCallout() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'inviteCode', 'deviceToken', 'available', 'active']);
   ensureColumn_(sheet_(TAB_MEMBERS), 'fcmToken');
+  ensureColumn_(sheet_(TAB_MEMBERS), 'fcmPlatform');
   ensureColumn_(sheet_(TAB_MEMBERS), 'role');
   ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
   ensureColumn_(sheet_(TAB_CALLOUTS), 'notes');
@@ -69,7 +70,7 @@ function handle_(p) {
         result = memberSetAvailability_(p.memberId, p.deviceToken, p.available);
         break;
       case 'registerFcmToken':
-        result = registerFcmToken_(p.memberId, p.deviceToken, p.fcmToken);
+        result = registerFcmToken_(p.memberId, p.deviceToken, p.fcmToken, p.platform);
         break;
       case 'health':
         result = { status: 'ok', serverTime: new Date().toISOString() };
@@ -190,13 +191,16 @@ function adminCreateMember_(name, role) {
   sh.appendRow(row);
   return { memberId: memberId, name: String(name).trim(), inviteCode: inviteCode, role: values.role };
 }
-function registerFcmToken_(memberId, deviceToken, fcmToken) {
+function registerFcmToken_(memberId, deviceToken, fcmToken, platform) {
   if (!fcmToken) throw new Error('FCM token required');
   const member = authenticatedMember_(memberId, deviceToken);
   const sh = sheet_(TAB_MEMBERS);
-  const col = ensureColumn_(sh, 'fcmToken');
-  sh.getRange(member._row, col).setValue(String(fcmToken));
-  return { registered: true };
+  const tokenCol = ensureColumn_(sh, 'fcmToken');
+  const platformCol = ensureColumn_(sh, 'fcmPlatform');
+  const normalizedPlatform = String(platform || 'android').toLowerCase() === 'web' ? 'web' : 'android';
+  sh.getRange(member._row, tokenCol).setValue(String(fcmToken));
+  sh.getRange(member._row, platformCol).setValue(normalizedPlatform);
+  return { registered: true, platform: normalizedPlatform };
 }
 
 function sendCalloutPushes_(members, calloutId) {
@@ -209,14 +213,29 @@ function sendCalloutPushes_(members, calloutId) {
   const endpoint = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send';
   tokenMembers.forEach(member => {
     try {
+      const message = {
+        token: String(member.fcmToken),
+        data: { calloutId: String(calloutId), event: 'new_callout' }
+      };
+      if (String(member.fcmPlatform || 'android') === 'web') {
+        message.webpush = {
+          notification: {
+            title: 'New team callout',
+            body: 'Open Callout to review and respond.',
+            icon: 'https://quietsignal256.github.io/Callout/callout-icon.svg',
+            badge: 'https://quietsignal256.github.io/Callout/callout-icon.svg'
+          },
+          fcmOptions: {
+            link: 'https://quietsignal256.github.io/Callout/member/'
+          }
+        };
+      } else {
+        message.android = { priority: 'HIGH' };
+      }
       const response = UrlFetchApp.fetch(endpoint, {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: { Authorization: 'Bearer ' + oauth },
-        payload: JSON.stringify({ message: {
-          token: String(member.fcmToken),
-          data: { calloutId: String(calloutId), event: 'new_callout' },
-          android: { priority: 'HIGH' }
-        } })
+        payload: JSON.stringify({ message: message })
       });
       if (response.getResponseCode() >= 200 && response.getResponseCode() < 300) sent++; else failed++;
     } catch (err) { failed++; }
