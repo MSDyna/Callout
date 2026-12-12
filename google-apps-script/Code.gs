@@ -1,0 +1,228 @@
+/**
+ * Callout free Google Sheets backend.
+ *
+ * Setup:
+ * 1. Create a blank Google Sheet.
+ * 2. Extensions > Apps Script; replace Code.gs with this file.
+ * 3. Run setupCallout() once and authorize.
+ * 4. Project Settings > Script Properties: add ADMIN_KEY with a long random value.
+ * 5. Deploy > New deployment > Web app; Execute as Me; access Anyone.
+ * 6. Copy the deployment URL into the Android app configuration.
+ *
+ * This is a $0 prototype backend. The web app endpoint is public, so the
+ * ADMIN_KEY and per-device tokens are bearer secrets, not strong identity.
+ */
+
+const TAB_MEMBERS = 'Members';
+const TAB_CALLOUTS = 'Callouts';
+const TAB_RESPONSES = 'Responses';
+
+function setupCallout() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheet_(ss, TAB_MEMBERS, ['memberId', 'name', 'inviteCode', 'deviceToken', 'available', 'active']);
+  ensureSheet_(ss, TAB_CALLOUTS, ['calloutId', 'missionType', 'address', 'createdAt', 'status', 'eligibleMemberIds']);
+  ensureSheet_(ss, TAB_RESPONSES, ['calloutId', 'memberId', 'status', 'updatedAt']);
+  return 'Callout sheets are ready.';
+}
+
+function doGet(e) {
+  return handle_(e && e.parameter ? e.parameter : {});
+}
+
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse(e.postData.contents || '{}'); } catch (_) {}
+  return handle_(body);
+}
+
+function handle_(p) {
+  try {
+    const action = String(p.action || '');
+    let result;
+
+    switch (action) {
+      case 'claimInvite':
+        result = claimInvite_(p.inviteCode, p.deviceToken);
+        break;
+      case 'poll':
+        result = poll_(p.memberId, p.deviceToken);
+        break;
+      case 'respond':
+        result = respond_(p.memberId, p.deviceToken, p.calloutId, p.status);
+        break;
+      case 'adminCreateMember':
+        requireAdmin_(p.adminKey);
+        result = adminCreateMember_(p.name);
+        break;
+      case 'adminSetAvailability':
+        requireAdmin_(p.adminKey);
+        result = adminSetAvailability_(p.memberId, p.available);
+        break;
+      case 'adminCreateCallout':
+        requireAdmin_(p.adminKey);
+        result = adminCreateCallout_(p.missionType, p.address);
+        break;
+      case 'adminCloseCallout':
+        requireAdmin_(p.adminKey);
+        result = adminCloseCallout_(p.calloutId);
+        break;
+      case 'adminList':
+        requireAdmin_(p.adminKey);
+        result = adminList_();
+        break;
+      default:
+        throw new Error('Unknown action');
+    }
+
+    return json_({ ok: true, data: result });
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function claimInvite_(inviteCode, deviceToken) {
+  if (!inviteCode || !deviceToken) throw new Error('Invitation code and device token required');
+  const sheet = sheet_(TAB_MEMBERS);
+  const rows = records_(sheet);
+  const row = rows.find(r => String(r.inviteCode) === String(inviteCode) && String(r.active) !== 'false');
+  if (!row) throw new Error('Invalid or already-used invitation');
+  if (row.deviceToken) throw new Error('Invitation has already been claimed');
+  const rowNumber = row._row;
+  const headers = headers_(sheet);
+  sheet.getRange(rowNumber, headers.indexOf('deviceToken') + 1).setValue(deviceToken);
+  sheet.getRange(rowNumber, headers.indexOf('inviteCode') + 1).setValue('');
+  return { memberId: row.memberId, name: row.name };
+}
+
+function poll_(memberId, deviceToken) {
+  const member = authenticatedMember_(memberId, deviceToken);
+  if (String(member.active) === 'false' || String(member.available) === 'false') {
+    return { callouts: [] };
+  }
+  const responses = records_(sheet_(TAB_RESPONSES));
+  const latestByCallout = {};
+  responses.filter(r => String(r.memberId) === String(memberId)).forEach(r => latestByCallout[r.calloutId] = r.status);
+
+  const callouts = records_(sheet_(TAB_CALLOUTS))
+    .filter(c => c.status === 'active')
+    .filter(c => parseJsonArray_(c.eligibleMemberIds).includes(String(memberId)))
+    .map(c => ({
+      calloutId: c.calloutId,
+      missionType: c.missionType,
+      address: c.address,
+      createdAt: c.createdAt,
+      response: latestByCallout[c.calloutId] || 'Pending'
+    }));
+  return { callouts: callouts };
+}
+
+function respond_(memberId, deviceToken, calloutId, status) {
+  authenticatedMember_(memberId, deviceToken);
+  const allowed = ['Acknowledged', 'En Route', 'On Scene'];
+  if (!allowed.includes(status)) throw new Error('Invalid response');
+  const callout = records_(sheet_(TAB_CALLOUTS)).find(c => String(c.calloutId) === String(calloutId) && c.status === 'active');
+  if (!callout || !parseJsonArray_(callout.eligibleMemberIds).includes(String(memberId))) {
+    throw new Error('Callout is not active or member is not eligible');
+  }
+  const sheet = sheet_(TAB_RESPONSES);
+  sheet.appendRow([calloutId, memberId, status, new Date()]);
+  return { status: status, updatedAt: new Date().toISOString() };
+}
+
+function adminCreateMember_(name) {
+  if (!name) throw new Error('Member name required');
+  const memberId = Utilities.getUuid();
+  const inviteCode = randomCode_();
+  sheet_(TAB_MEMBERS).appendRow([memberId, name, inviteCode, '', true, true]);
+  return { memberId: memberId, name: name, inviteCode: inviteCode };
+}
+
+function adminSetAvailability_(memberId, available) {
+  const sheet = sheet_(TAB_MEMBERS);
+  const row = records_(sheet).find(r => String(r.memberId) === String(memberId));
+  if (!row) throw new Error('Member not found');
+  const headers = headers_(sheet);
+  sheet.getRange(row._row, headers.indexOf('available') + 1).setValue(Boolean(available));
+  return { memberId: memberId, available: Boolean(available) };
+}
+
+function adminCreateCallout_(missionType, address) {
+  if (!missionType || !address) throw new Error('Mission type and meeting address are required');
+  const members = records_(sheet_(TAB_MEMBERS))
+    .filter(m => String(m.active) !== 'false' && String(m.available) !== 'false' && m.deviceToken);
+  const eligible = members.map(m => String(m.memberId));
+  if (!eligible.length) throw new Error('No registered, available members');
+  const calloutId = Utilities.getUuid();
+  const createdAt = new Date();
+  sheet_(TAB_CALLOUTS).appendRow([calloutId, missionType, address, createdAt, 'active', JSON.stringify(eligible)]);
+  return { calloutId: calloutId, eligibleCount: eligible.length, createdAt: createdAt.toISOString() };
+}
+
+function adminCloseCallout_(calloutId) {
+  const sheet = sheet_(TAB_CALLOUTS);
+  const row = records_(sheet).find(c => String(c.calloutId) === String(calloutId));
+  if (!row) throw new Error('Callout not found');
+  const headers = headers_(sheet);
+  sheet.getRange(row._row, headers.indexOf('status') + 1).setValue('closed');
+  return { calloutId: calloutId, status: 'closed' };
+}
+
+function adminList_() {
+  return {
+    members: records_(sheet_(TAB_MEMBERS)).map(m => ({
+      memberId: m.memberId, name: m.name, available: m.available,
+      registered: Boolean(m.deviceToken), active: m.active
+    })),
+    callouts: records_(sheet_(TAB_CALLOUTS)),
+    responses: records_(sheet_(TAB_RESPONSES))
+  };
+}
+
+function authenticatedMember_(memberId, deviceToken) {
+  if (!memberId || !deviceToken) throw new Error('Member credentials required');
+  const member = records_(sheet_(TAB_MEMBERS)).find(m => String(m.memberId) === String(memberId));
+  if (!member || String(member.deviceToken) !== String(deviceToken) || String(member.active) === 'false') {
+    throw new Error('Member device is not authorized');
+  }
+  return member;
+}
+
+function requireAdmin_(provided) {
+  const expected = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
+  if (!expected || String(provided || '') !== expected) throw new Error('Admin authorization failed');
+}
+
+function ensureSheet_(ss, name, columns) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) sh.appendRow(columns);
+  return sh;
+}
+function sheet_(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss && ss.getSheetByName(name);
+  if (!sh) throw new Error('Run setupCallout() first');
+  return sh;
+}
+function headers_(sh) {
+  return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+}
+function records_(sh) {
+  if (sh.getLastRow() < 2) return [];
+  const headers = headers_(sh);
+  return sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues().map((values, i) => {
+    const obj = { _row: i + 2 };
+    headers.forEach((h, j) => obj[h] = values[j]);
+    return obj;
+  });
+}
+function parseJsonArray_(value) {
+  try { return JSON.parse(String(value || '[]')).map(String); } catch (_) { return []; }
+}
+function randomCode_() {
+  return Utilities.getUuid().replace(/-/g, '').substring(0, 10).toUpperCase();
+}
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
