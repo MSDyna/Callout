@@ -95,7 +95,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: () -> Unit) {
-    var mode by remember { mutableStateOf("Member") }
+    var screen by remember { mutableStateOf("Member") }
+    var memberRole by remember { mutableStateOf(prefs.getString("member_role", "member") ?: "member") }
+    var commandMembers by remember { mutableStateOf(listOf<JSONObject>()) }
+    var commandCallouts by remember { mutableStateOf(listOf<JSONObject>()) }
+    var commandResponses by remember { mutableStateOf(listOf<JSONObject>()) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var adminKey by remember { mutableStateOf("") }
@@ -152,21 +156,21 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
         memberAvailable = data.optBoolean("available", true)
     }
 
-    LaunchedEffect(mode, adminKey, memberId) {
-        if (mode == "Admin" && memberId.isBlank() && adminKey.isNotBlank()) {
+    LaunchedEffect(memberRole, memberId, deviceToken) {
+        if (memberRole == "leader" && memberId.isNotBlank() && deviceToken.isNotBlank()) {
             while (true) {
                 try {
-                    val d = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-                    adminMembers = d.optJSONArray("members").asObjects()
-                    adminCallouts = d.optJSONArray("callouts").asObjects()
-                    adminResponses = d.optJSONArray("responses").asObjects()
+                    val d = withContext(Dispatchers.IO) { api.get("commandList", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                    commandMembers = d.optJSONArray("members").asObjects()
+                    commandCallouts = d.optJSONArray("callouts").asObjects()
+                    commandResponses = d.optJSONArray("responses").asObjects()
                 } catch (_: Exception) { }
                 delay(5_000)
             }
         }
     }
-    LaunchedEffect(mode, memberId, deviceToken) {
-        if (mode == "Member" && memberId.isNotBlank() && deviceToken.isNotBlank()) {
+    LaunchedEffect(screen, memberId, deviceToken) {
+        if (screen == "Member" && memberId.isNotBlank() && deviceToken.isNotBlank()) {
             while (true) {
                 try {
                     val d = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
@@ -219,225 +223,114 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             Modifier.fillMaxSize().padding(padding).padding(18.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // A registered member session is locked to the member portal.
-            // Administrator access is only offered before a member account is linked
-            // and every administrator operation is still validated by the backend key.
-            if (memberId.isBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = mode == "Member", onClick = { mode = "Member" }, label = { Text("Member") })
-                    FilterChip(selected = mode == "Admin", onClick = { mode = "Admin" }, label = { Text("Administrator") })
-                }
-            } else {
-                mode = "Member"
-            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-            if (mode == "Admin" && memberId.isBlank()) {
-                Text("ADMINISTRATOR", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(adminKey, { adminKey = it }, label = { Text("Administrator key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(onClick = { refreshAdmin() }, enabled = !busy && adminKey.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Load team dashboard") }
-
-                HorizontalDivider()
-                Text("Create member", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(newMemberName, { newMemberName = it }, label = { Text("Member name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            if (memberId.isBlank()) {
+                Text("TEAM MEMBER REGISTRATION", style = MaterialTheme.typography.titleLarge)
+                Text("Register with the one-time invitation provided by your administrator.")
+                OutlinedTextField(memberName, { memberName = it }, label = { Text("Your name (for this device)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(inviteCode, { inviteCode = it }, label = { Text("Invitation code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = {
                     runTask {
-                        val d = withContext(Dispatchers.IO) { api.get("adminCreateMember", mapOf("adminKey" to adminKey, "name" to newMemberName.trim())) }
-                        issuedInvite = d.optString("inviteCode")
-                        newMemberName = ""
-                        val updated = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-                        adminMembers = updated.optJSONArray("members").asObjects()
+                        val token = UUID.randomUUID().toString() + UUID.randomUUID().toString()
+                        val d = withContext(Dispatchers.IO) { api.get("claimInvite", mapOf("inviteCode" to inviteCode.trim(), "deviceToken" to token)) }
+                        memberId = d.optString("memberId"); memberName = d.optString("name"); memberRole = d.optString("role", "member"); deviceToken = token
+                        prefs.edit().putString("member_id", memberId).putString("member_name", memberName).putString("member_role", memberRole).putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
+                        context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit().putString("member_id", memberId).putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
+                        CalloutFirebaseMessagingService.refreshToken(context); inviteCode = ""; onMemberReady()
+                        message = if (memberRole == "leader") "Team Leader registration complete." else "Registration complete."
                     }
-                }, enabled = !busy && adminKey.isNotBlank() && newMemberName.isNotBlank()) { Text("Create invitation") }
-                if (issuedInvite.isNotBlank()) {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text("One-time invitation code", style = MaterialTheme.typography.labelLarge)
-                            Text(issuedInvite, style = MaterialTheme.typography.headlineMedium)
-                            Text("Give this code directly to the intended member. It can only be claimed once.")
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-                Text("Create callout", style = MaterialTheme.typography.titleMedium)
-                Box(Modifier.fillMaxWidth()) {
-                    OutlinedTextField(value = missionType, onValueChange = {}, readOnly = true,
-                        label = { Text("Mission type") }, placeholder = { Text("Select mission type") },
-                        modifier = Modifier.fillMaxWidth().clickable { missionMenuExpanded = true })
-                    DropdownMenu(expanded = missionMenuExpanded, onDismissRequest = { missionMenuExpanded = false }) {
-                        listOf("Warrant Service", "Barricaded Person", "Hostage Situation", "Active Shooter").forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = { missionType = option; missionMenuExpanded = false })
-                        }
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedTextField(address, { address = it }, label = { Text("Meeting address") },
-                        placeholder = { Text("Start typing an address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    addressSuggestions.forEach { suggestion ->
-                        Surface(Modifier.fillMaxWidth().clickable { address = suggestion; addressSuggestions = emptyList() },
-                            color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
-                            Text(suggestion, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    Text("Choose a suggestion or enter the address manually. Address search by OpenStreetMap contributors.",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                Button(onClick = {
-                    runTask {
-                        withContext(Dispatchers.IO) {
-                            api.get("adminCreateCallout", mapOf("adminKey" to adminKey, "missionType" to missionType.trim(), "address" to address.trim()))
-                        }
-                        missionType = ""; address = ""
-                        val d = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-                        adminCallouts = d.optJSONArray("callouts").asObjects()
-                        adminMembers = d.optJSONArray("members").asObjects()
-                        adminResponses = d.optJSONArray("responses").asObjects()
-                        message = "Callout created."
-                    }
-                }, enabled = !busy && adminKey.isNotBlank() && missionType.isNotBlank() && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Send callout") }
-
-                HorizontalDivider()
-                Text("Team roster", style = MaterialTheme.typography.titleMedium)
-                adminMembers.forEach { m ->
-                    val id = m.optString("memberId")
-                    val available = m.optBoolean("available")
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(m.optString("name"), style = MaterialTheme.typography.titleMedium)
-                            Text(if (m.optBoolean("registered")) "Registered" else "Invitation not claimed")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (available) "Available" else "Unavailable", modifier = Modifier.weight(1f))
-                                TextButton(onClick = {
-                                    runTask {
-                                        withContext(Dispatchers.IO) {
-                                            api.get("adminSetAvailability", mapOf("adminKey" to adminKey, "memberId" to id, "available" to (!available).toString()))
-                                        }
-                                        val d = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-                                        adminMembers = d.optJSONArray("members").asObjects()
-                                    }
-                                }) { Text(if (available) "Mark unavailable" else "Mark available") }
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-                Text("Active and recent callouts", style = MaterialTheme.typography.titleMedium)
-                adminCallouts.asReversed().forEach { c ->
-                    val id = c.optString("calloutId")
-                    val active = c.optString("status") == "active"
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(c.optString("missionType"), style = MaterialTheme.typography.titleMedium)
-                            Text(c.optString("address"))
-                            Text("Status: " + c.optString("status"))
-                            adminResponses.filter { it.optString("calloutId") == id }.forEach { r ->
-                                val person = adminMembers.find { it.optString("memberId") == r.optString("memberId") }?.optString("name") ?: "Member"
-                                Text("$person — ${r.optString("status")}")
-                            }
-                            if (active) TextButton(onClick = {
-                                runTask {
-                                    withContext(Dispatchers.IO) { api.get("adminCloseCallout", mapOf("adminKey" to adminKey, "calloutId" to id)) }
-                                    val d = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
-                                    adminCallouts = d.optJSONArray("callouts").asObjects()
-                                }
-                            }) { Text("Close callout") }
-                        }
-                    }
-                }
+                }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
             } else {
-                Text("MEMBER", style = MaterialTheme.typography.titleLarge)
-                if (memberId.isBlank()) {
-                    Text("Register with the one-time invitation provided by your administrator.")
-                    OutlinedTextField(memberName, { memberName = it }, label = { Text("Your name (for this device)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(inviteCode, { inviteCode = it }, label = { Text("Invitation code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = screen == "Member", onClick = { screen = "Member" }, label = { Text("Member") })
+                    if (memberRole == "leader") FilterChip(selected = screen == "Command", onClick = { screen = "Command" }, label = { Text("Command") })
+                }
+                if (screen == "Command" && memberRole == "leader") {
+                    Text("COMMAND", style = MaterialTheme.typography.titleLarge)
+                    Text("Team Leader · " + memberName, style = MaterialTheme.typography.bodySmall)
+                    var mission by remember { mutableStateOf("") }
+                    var meeting by remember { mutableStateOf("") }
+                    var menu by remember { mutableStateOf(false) }
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (mission.isBlank()) "Select mission type" else mission) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            listOf("Warrant Service", "Barricaded Person", "Hostage Situation", "Active Shooter").forEach { item ->
+                                DropdownMenuItem(text = { Text(item) }, onClick = { mission = item; menu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(meeting, { meeting = it }, label = { Text("Meeting address") }, modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
                         runTask {
-                            val token = UUID.randomUUID().toString() + UUID.randomUUID().toString()
-                            val d = withContext(Dispatchers.IO) {
-                                api.get("claimInvite", mapOf("inviteCode" to inviteCode.trim(), "deviceToken" to token))
-                            }
-                            memberId = d.optString("memberId")
-                            memberName = d.optString("name")
-                            deviceToken = token
-                            prefs.edit().putString("member_id", memberId).putString("member_name", memberName)
-                                .putString("device_token", deviceToken).putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
-                            context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
-                                .putString("member_id", memberId).putString("device_token", deviceToken)
-                                .putString("callout_api_url", BackendConfig.API_BASE_URL).apply()
-                            CalloutFirebaseMessagingService.refreshToken(context)
-                            inviteCode = ""
-                            onMemberReady()
-                            message = "Registration complete. This device is now linked to your account."
+                            withContext(Dispatchers.IO) { api.get("commandCreateCallout", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "missionType" to mission, "address" to meeting.trim())) }
+                            mission = ""; meeting = ""
+                            val d = withContext(Dispatchers.IO) { api.get("commandList", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                            commandMembers = d.optJSONArray("members").asObjects(); commandCallouts = d.optJSONArray("callouts").asObjects(); commandResponses = d.optJSONArray("responses").asObjects()
+                            message = "Callout sent."
                         }
-                    }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
-                } else {
-                    Text("Signed in as $memberName")
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Connection diagnostics", style = MaterialTheme.typography.titleMedium)
-                            Text("Backend: $backendHealth")
-                            Text("Push token: ${if (fcmRegistered || context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)) "Registered" else "Not registered"}")
-                            Text("Notifications allowed: ${androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()}")
-                            Text("Foreground sync: every 5 seconds while this screen is open")
-                            Text("Background fallback: Android may run checks less frequently")
-                            TextButton(onClick = {
-                                runTask {
-                                    val d = withContext(Dispatchers.IO) { api.get("health") }
-                                    backendHealth = "Connected (${d.optString("serverTime")})"
-                                    CalloutFirebaseMessagingService.refreshToken(context)
-                                    fcmRegistered = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getBoolean("fcm_token_registered", false)
+                    }, enabled = !busy && mission.isNotBlank() && meeting.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Send callout") }
+                    HorizontalDivider()
+                    Text("Team response status", style = MaterialTheme.typography.titleMedium)
+                    commandCallouts.asReversed().forEach { call ->
+                        val id = call.optString("calloutId")
+                        val eligible = try { JSONArray(call.optString("eligibleMemberIds", "[]")).let { a -> (0 until a.length()).map { a.optString(it) } } } catch (_: Exception) { emptyList<String>() }
+                        val responses = commandResponses.filter { it.optString("calloutId") == id }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(call.optString("missionType"), style = MaterialTheme.typography.titleMedium)
+                                Text(call.optString("address"))
+                                Text("Status: " + call.optString("status"))
+                                commandMembers.filter { eligible.contains(it.optString("memberId")) }.forEach { person ->
+                                    val response = responses.lastOrNull { it.optString("memberId") == person.optString("memberId") }
+                                    Text(person.optString("name") + " — " + (response?.optString("status") ?: "No Response") + (response?.optString("updatedAt")?.let { " · " + it } ?: ""))
                                 }
-                            }, enabled = !busy) { Text("Run connection check") }
+                                if (call.optString("status") == "active") TextButton(onClick = {
+                                    runTask {
+                                        withContext(Dispatchers.IO) { api.get("commandCloseCallout", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "calloutId" to id)) }
+                                        val d = withContext(Dispatchers.IO) { api.get("commandList", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                                        commandMembers = d.optJSONArray("members").asObjects(); commandCallouts = d.optJSONArray("callouts").asObjects(); commandResponses = d.optJSONArray("responses").asObjects()
+                                    }
+                                }) { Text("Close callout") }
+                            }
                         }
                     }
+                    if (commandCallouts.isEmpty()) Text("No callouts have been created.")
+                } else {
+                    Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
+                    Text("Signed in as " + memberName, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts",
-                                style = MaterialTheme.typography.titleMedium)
+                            Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts", style = MaterialTheme.typography.titleMedium)
                             Text("Unavailable members are excluded from new callouts.", style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(checked = memberAvailable, onCheckedChange = { next ->
                             runTask {
-                                withContext(Dispatchers.IO) {
-                                    api.get("memberSetAvailability", mapOf("memberId" to memberId,
-                                        "deviceToken" to deviceToken, "available" to next.toString()))
-                                }
-                                memberAvailable = next
-                                if (!next) memberCallouts = emptyList()
+                                withContext(Dispatchers.IO) { api.get("memberSetAvailability", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "available" to next.toString())) }
+                                memberAvailable = next; if (!next) memberCallouts = emptyList()
                             }
                         }, enabled = !busy)
                     }
                     Button(onClick = { refreshMember() }, enabled = !busy) { Text("Refresh callouts") }
-                    memberCallouts.forEach { c ->
+                    memberCallouts.forEach { call ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(c.optString("missionType"), style = MaterialTheme.typography.titleLarge)
-                                Text(c.optString("address"))
-                                Text("Your response: " + c.optString("response", "Pending"))
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
-                                        Button(onClick = {
-                                            runTask {
-                                                val result = withContext(Dispatchers.IO) {
-                                                    api.get("respond", mapOf("memberId" to memberId, "deviceToken" to deviceToken,
-                                                        "calloutId" to c.optString("calloutId"), "status" to status))
-                                                }
-                                                val refreshed = withContext(Dispatchers.IO) {
-                                                    api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken))
-                                                }
-                                                memberCallouts = refreshed.optJSONArray("callouts").asObjects()
-                                                message = "Response recorded: " + result.optString("status", status)
-                                            }
-                                        }, enabled = !busy && c.optString("response", "Pending") != "On Scene",
-                                            modifier = Modifier.fillMaxWidth()) { Text(status) }
-                                    }
+                                Text(call.optString("missionType"), style = MaterialTheme.typography.titleLarge)
+                                Text(call.optString("address"))
+                                Text("Your response: " + call.optString("response", "Pending"))
+                                listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
+                                    Button(onClick = {
+                                        runTask {
+                                            val result = withContext(Dispatchers.IO) { api.get("respond", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "calloutId" to call.optString("calloutId"), "status" to status)) }
+                                            val refreshed = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                                            memberCallouts = refreshed.optJSONArray("callouts").asObjects(); message = "Response recorded: " + result.optString("status", status)
+                                        }
+                                    }, enabled = !busy && call.optString("response", "Pending") != "On Scene", modifier = Modifier.fillMaxWidth()) { Text(status) }
                                 }
                             }
                         }
                     }
-                    if (memberCallouts.isEmpty()) Text("No active callouts. Pull Refresh callouts to check.")
+                    if (memberCallouts.isEmpty()) Text("No active callouts.")
                 }
             }
             Spacer(Modifier.height(24.dp))
