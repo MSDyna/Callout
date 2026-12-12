@@ -550,3 +550,5 @@ private fun JSONArray?.asObjects(): List<JSONObject> {
 
 // Team Status UI update: show response state while a callout is active.
 // WARNO alarm is offered as an explicit member action.
+
+// Build revision: optional WARNO alarm launcher action.
