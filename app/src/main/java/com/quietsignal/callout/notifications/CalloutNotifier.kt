@@ -15,68 +15,74 @@ import com.quietsignal.callout.MainActivity
  * omitted from the lock-screen notification.
  */
 object CalloutNotifier {
-    // v4 creates a fresh channel so Android does not retain the old channel's sound.
-    const val CHANNEL_ID = "callout_alerts_v4"
+    // Use exactly one permanent channel for each alert type. Android owns
+    // channel sound settings after creation; users change those in system settings.
+    const val CHANNEL_ID = "callout_alerts"
+    const val WARNO_CHANNEL_ID = "callout_warno_reminders"
 
-    fun channelId(context: Context): String {
-        val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
-            .getString("alert_tone_uri", null)
-        return CHANNEL_ID + "_" + (uri?.hashCode()?.toUInt()?.toString(16) ?: "default")
-    }
+    fun channelId(context: Context): String = CHANNEL_ID
 
     fun createChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
-            val customSound = prefs.getString("alert_tone_uri", null)?.takeIf { it.isNotBlank() }
-            val sound = customSound?.let { android.net.Uri.parse(it) }
-                ?: android.net.Uri.parse("android.resource://${context.packageName}/${com.quietsignal.callout.R.raw.police_search_warrant}")
-            val channel = NotificationChannel(
-                channelId(context),
-                "Callout alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Alerts when a new team callout is available"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 180, 100, 180, 100, 180)
-                setShowBadge(true)
-                setBypassDnd(context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
-                setSound(sound, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            }
-            context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        // Remove channels created by earlier versions that appended a sound hash.
+        manager.notificationChannels
+            .filter { it.id.startsWith("callout_alerts_v") && it.id != CHANNEL_ID }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+        val customSound = prefs.getString("alert_tone_uri", null)?.takeIf { it.isNotBlank() }
+        val sound = customSound?.let { android.net.Uri.parse(it) }
+            ?: android.net.Uri.parse("android.resource://${context.packageName}/${com.quietsignal.callout.R.raw.police_search_warrant}")
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Callout alerts",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Alerts when a new team callout is available"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 180, 100, 180, 100, 180)
+            setShowBadge(true)
+            setBypassDnd(manager.isNotificationPolicyAccessGranted)
+            setSound(sound, android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build())
         }
+        manager.createNotificationChannel(channel)
     }
 
-
-    // WARNO reminders use a separate Android notification channel and sound preference.
-    fun warnoChannelId(context: Context): String {
-        val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
-            .getString("warno_tone_uri", null)
-        return "callout_warno_reminders_" + (uri?.hashCode()?.toUInt()?.toString(16) ?: "default")
-    }
+    // WARNO reminders have one permanent channel, independent of callout alerts.
+    fun warnoChannelId(context: Context): String = WARNO_CHANNEL_ID
 
     fun createWarnoChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
-            val customSound = prefs.getString("warno_tone_uri", null)?.takeIf { it.isNotBlank() }
-            val sound = customSound?.let { android.net.Uri.parse(it) }
-                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
-            val channel = NotificationChannel(
-                warnoChannelId(context),
-                "WARNO reminders",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Scheduled reminders for acknowledged WARNOs"
-                enableVibration(true)
-                vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
-                setShowBadge(true)
-                setSound(sound, android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build())
-            }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notificationChannels
+            .filter { it.id.startsWith("callout_warno_reminders_") && it.id != WARNO_CHANNEL_ID }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+
+        if (manager.getNotificationChannel(WARNO_CHANNEL_ID) != null) return
+        val prefs = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
+        val customSound = prefs.getString("warno_tone_uri", null)?.takeIf { it.isNotBlank() }
+        val sound = customSound?.let { android.net.Uri.parse(it) }
+            ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+        val channel = NotificationChannel(
+            WARNO_CHANNEL_ID,
+            "WARNO reminders",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Scheduled reminders for acknowledged WARNOs"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 300, 150, 300, 150, 500)
+            setShowBadge(true)
+            setSound(sound, android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build())
         }
+        manager.createNotificationChannel(channel)
     }
 
     fun cancelCallout(context: Context, calloutId: String) {
