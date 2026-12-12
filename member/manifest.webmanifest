@@ -1,16 +1,16 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "Callout Team Response",
   "short_name": "Callout",
   "description": "Team callout and response app",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0b1117",
   "theme_color": "#0b1117",
   "icons": [
     {
-      "src": "/callout-icon.svg",
+      "src": "./callout-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
