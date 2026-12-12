@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: () -> Unit) {
-    var mode by remember { mutableStateOf(if (prefs.getString("member_id", null) != null) "Member" else "Admin") }
+    var mode by remember { mutableStateOf("Member") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var adminKey by remember { mutableStateOf("") }
@@ -110,13 +110,20 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             Modifier.fillMaxSize().padding(padding).padding(18.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = mode == "Admin", onClick = { mode = "Admin" }, label = { Text("Administrator") })
-                FilterChip(selected = mode == "Member", onClick = { mode = "Member" }, label = { Text("Member") })
+            // A registered member session is locked to the member portal.
+            // Administrator access is only offered before a member account is linked
+            // and every administrator operation is still validated by the backend key.
+            if (memberId.isBlank()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = mode == "Member", onClick = { mode = "Member" }, label = { Text("Member") })
+                    FilterChip(selected = mode == "Admin", onClick = { mode = "Admin" }, label = { Text("Administrator") })
+                }
+            } else {
+                mode = "Member"
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-            if (mode == "Admin") {
+            if (mode == "Admin" && memberId.isBlank()) {
                 Text("ADMINISTRATOR", style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(adminKey, { adminKey = it }, label = { Text("Administrator key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Button(onClick = { refreshAdmin() }, enabled = !busy && adminKey.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Load team dashboard") }
