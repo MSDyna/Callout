@@ -127,7 +127,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     adminCallouts = d.optJSONArray("callouts").asObjects()
                     adminResponses = d.optJSONArray("responses").asObjects()
                 } catch (_: Exception) { }
-                delay(15_000)
+                delay(5_000)
             }
         }
     }
@@ -139,7 +139,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     memberCallouts = d.optJSONArray("callouts").asObjects()
                     memberAvailable = d.optBoolean("available", true)
                 } catch (_: Exception) { }
-                delay(15_000)
+                delay(5_000)
             }
         }
     }
