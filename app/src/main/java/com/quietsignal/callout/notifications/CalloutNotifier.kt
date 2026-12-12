@@ -15,7 +15,7 @@ import com.quietsignal.callout.MainActivity
  * omitted from the lock-screen notification.
  */
 object CalloutNotifier {
-    const val CHANNEL_ID = "callout_alerts_v2"
+    const val CHANNEL_ID = "callout_alerts_v3"
 
     fun channelId(context: Context): String {
         val uri = context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE)
