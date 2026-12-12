@@ -390,16 +390,30 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 } else {
                     Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
                     Text(memberName, style = MaterialTheme.typography.bodySmall)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Switch(checked = memberAvailable, onCheckedChange = { next ->
-                            runTask {
-                                withContext(Dispatchers.IO) { api.get("memberSetAvailability", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "available" to next.toString())) }
-                                memberAvailable = next; if (!next) memberCallouts = emptyList()
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("TEAM STATUS", style = MaterialTheme.typography.titleSmall)
+                        val activeMemberCallout = memberCallouts.firstOrNull()
+                        if (activeMemberCallout != null) {
+                            val responseStatus = activeMemberCallout.optString("response").ifBlank { "Pending" }
+                            Text(responseStatus, style = MaterialTheme.typography.titleMedium,
+                                color = when (responseStatus) {
+                                    "On Scene" -> MaterialTheme.colorScheme.tertiary
+                                    "En Route", "Acknowledged" -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                })
+                            Text("Current response to active callout", style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (memberAvailable) "Available" else "Unavailable", style = MaterialTheme.typography.titleMedium)
+                                Switch(checked = memberAvailable, onCheckedChange = { next ->
+                                    runTask {
+                                        withContext(Dispatchers.IO) { api.get("memberSetAvailability", mapOf("memberId" to memberId, "deviceToken" to deviceToken, "available" to next.toString())) }
+                                        memberAvailable = next
+                                    }
+                                }, enabled = !busy)
                             }
-                        }, enabled = !busy)
+                            Text("Unavailable members are excluded from new callouts.", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     Button(onClick = { refreshMember() }, enabled = !busy) { Text("Refresh callouts") }
                     memberCallouts.forEach { call ->
