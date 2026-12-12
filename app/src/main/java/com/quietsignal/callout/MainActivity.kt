@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -87,7 +90,7 @@ class MainActivity : ComponentActivity() {
                         CalloutNotifier.createChannel(this)
                         CalloutFirebaseMessagingService.refreshToken(this)
                         if (Build.VERSION.SDK_INT >= 33) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 300)
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA), 300)
                         }
                     }
                 )
@@ -97,6 +100,9 @@ class MainActivity : ComponentActivity() {
             CalloutFirebaseMessagingService.refreshToken(this)
             CalloutNotifier.createChannel(this)
             CalloutNotificationScheduler.schedule(this)
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), 301)
+            }
         }
     }
 
@@ -344,7 +350,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     if (activeCommandCallouts.isEmpty()) Text("No active callouts.")
                 } else {
                     Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
-                    Text("Signed in as " + memberName, style = MaterialTheme.typography.bodySmall)
+                    Text(memberName, style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = {
                         val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
                             putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
@@ -408,10 +414,25 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
 
 @Composable
 private fun TopAppBarCompat(title: String, subtitle: String) {
-    Surface(tonalElevation = 3.dp) {
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+    Surface(tonalElevation = 3.dp, color = Color(0xFF14202B)) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_callout_foreground),
+                contentDescription = "Callout icon",
+                modifier = Modifier.size(42.dp)
+            )
+            Column(
+                Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = Color(0xFFEDF3F7))
+                Text("Team Response System", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9AABB8))
+            }
+            Text("v1", style = MaterialTheme.typography.labelLarge, color = Color(0xFFD8A84E))
         }
     }
 }
