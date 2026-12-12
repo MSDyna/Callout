@@ -159,11 +159,18 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
-                .putString("alert_tone_uri", uri?.toString().orEmpty()).apply()
-            alertToneLabel = if (uri == null) "Default notification tone" else "Custom alert tone selected"
-            CalloutNotifier.createChannel(context)
+            val selectedUri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            val savedUri = if (selectedUri == null) null else withContext(Dispatchers.IO) {
+                importCalloutAlertSound(context, selectedUri)
+            }
+            if (selectedUri != null && savedUri == null) {
+                alertToneLabel = "Could not import selected sound"
+            } else {
+                context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                    .putString("alert_tone_uri", savedUri?.toString().orEmpty()).apply()
+                alertToneLabel = if (savedUri == null) "Default notification tone" else "Custom alert tone selected"
+                CalloutNotifier.createChannel(context)
+            }
         }
     }
     val warnoRingtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -746,6 +753,63 @@ private fun openNavigation(context: Context, address: String, preferredPackage: 
         }
     } catch (_: Exception) {
         try { context.startActivity(Intent.createChooser(mapIntent, "Open meeting location")) } catch (_: Exception) { }
+    }
+}
+
+/**
+ * Copies the user-selected notification sound into MediaStore so Android's
+ * notification service can still read it after the picker grant expires.
+ */
+private fun importCalloutAlertSound(context: Context, sourceUri: Uri): Uri? {
+    val resolver = context.contentResolver
+    val mimeType = resolver.getType(sourceUri)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+    val extension = when (mimeType.lowercase(Locale.ROOT)) {
+        "audio/ogg", "audio/opus" -> "ogg"
+        "audio/wav", "audio/x-wav" -> "wav"
+        "audio/mp4", "audio/m4a", "audio/x-m4a" -> "m4a"
+        "audio/aac" -> "aac"
+        else -> "mp3"
+    }
+    val displayName = "Callout_Selected_Alert.$extension"
+    val relativePath = Environment.DIRECTORY_NOTIFICATIONS + "/Callout"
+    val existing = resolver.query(
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+        arrayOf(MediaStore.Audio.Media._ID),
+        "${MediaStore.Audio.Media.DISPLAY_NAME}=? AND ${MediaStore.Audio.Media.RELATIVE_PATH}=?",
+        arrayOf(displayName, "$relativePath/"),
+        null
+    )
+    existing?.use { cursor ->
+        val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+        while (cursor.moveToNext()) {
+            resolver.delete(
+                Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cursor.getLong(idColumn).toString()),
+                null,
+                null
+            )
+        }
+    }
+    val values = ContentValues().apply {
+        put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
+        put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+        put(MediaStore.Audio.Media.RELATIVE_PATH, "$relativePath/")
+        put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+        put(MediaStore.Audio.Media.IS_RINGTONE, 0)
+        put(MediaStore.Audio.Media.IS_ALARM, 0)
+        put(MediaStore.Audio.Media.IS_MUSIC, 0)
+    }
+    val destination = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+    return try {
+        val input = resolver.openInputStream(sourceUri) ?: throw IllegalStateException("Cannot read selected sound")
+        input.use { source ->
+            val output = resolver.openOutputStream(destination) ?: throw IllegalStateException("Cannot save selected sound")
+            output.use { target -> source.copyTo(target) }
+        }
+        destination
+    } catch (error: Exception) {
+        resolver.delete(destination, null, null)
+        android.util.Log.e("Callout", "Unable to import selected alert sound", error)
+        null
     }
 }
 
