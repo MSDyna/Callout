@@ -169,8 +169,11 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 } else {
                     context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
                         .putString("alert_tone_uri", savedUri?.toString().orEmpty()).apply()
-                    alertToneLabel = if (savedUri == null) "Default notification tone" else "Custom alert tone selected"
+                    alertToneLabel = if (savedUri == null) "Default notification tone" else "Sound imported — choose it in Android settings"
                     CalloutNotifier.createChannel(context)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        openNotificationChannelSettings(context, CalloutNotifier.channelId(context))
+                    }
                 }
             }
         }
@@ -180,8 +183,11 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
                 .putString("warno_tone_uri", uri?.toString().orEmpty()).apply()
-            warnoToneLabel = if (uri == null) "Default alarm sound" else "Custom reminder sound selected"
+            warnoToneLabel = if (uri == null) "Default alarm sound" else "Sound imported — choose it in Android settings"
             CalloutNotifier.createWarnoChannel(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                openNotificationChannelSettings(context, CalloutNotifier.warnoChannelId(context))
+            }
         }
     }
     val mapApps = remember {
@@ -755,6 +761,19 @@ private fun openNavigation(context: Context, address: String, preferredPackage: 
         }
     } catch (_: Exception) {
         try { context.startActivity(Intent.createChooser(mapIntent, "Open meeting location")) } catch (_: Exception) { }
+    }
+}
+
+
+private fun openNotificationChannelSettings(context: Context, channelId: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try { context.startActivity(intent) } catch (e: Exception) {
+        android.util.Log.w("Callout", "Unable to open notification channel settings", e)
     }
 }
 
