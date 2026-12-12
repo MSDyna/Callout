@@ -458,6 +458,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                     }
                                     var showScheduleDialog by remember(call.optString("calloutId")) { mutableStateOf(false) }
                                     var showDatePicker by remember(call.optString("calloutId")) { mutableStateOf(false) }
+                                    var scheduleError by remember(call.optString("calloutId")) { mutableStateOf("") }
                                     var selectedDate by remember(call.optString("calloutId")) {
                                         mutableStateOf(java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) })
                                     }
@@ -490,6 +491,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             title = { Text("Schedule Reminder") },
                                             text = {
                                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    if (scheduleError.isNotBlank()) Text(scheduleError, color = MaterialTheme.colorScheme.error)
                                                     OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                                                         Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(selectedDate.time))
                                                     }
@@ -520,7 +522,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                                     val h = hourText.toIntOrNull()
                                                     val m = minuteText.toIntOrNull()
                                                     if (h == null || h !in 1..12 || m == null || m !in 0..59) {
-                                                        message = "Enter a valid time."
+                                                        scheduleError = "Enter a valid time."
                                                     } else {
                                                         val hour24 = (h % 12) + if (amPm == "PM") 12 else 0
                                                         val scheduled = (selectedDate.clone() as java.util.Calendar).apply {
@@ -530,7 +532,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                                             set(java.util.Calendar.MILLISECOND, 0)
                                                         }
                                                         if (scheduled.timeInMillis <= System.currentTimeMillis()) {
-                                                            message = "Choose a future date and time."
+                                                            scheduleError = "Choose a future date and time."
                                                         } else {
                                                             try {
                                                                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -545,9 +547,10 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                                                 scheduledAt = scheduled.timeInMillis
                                                                 reminderPrefs.edit().putLong(reminderKey, scheduledAt).apply()
                                                                 message = "WARNO reminder scheduled for " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(scheduled.time) + "."
+                                                                scheduleError = ""
                                                                 showScheduleDialog = false
                                                             } catch (e: Exception) {
-                                                                message = "Could not schedule the WARNO reminder: " + (e.message ?: "unknown error")
+                                                                scheduleError = "Could not schedule the reminder: " + (e.message ?: "unknown error")
                                                             }
                                                         }
                                                     }
@@ -557,15 +560,24 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                         )
                                     }
                                     if (showDatePicker) {
-                                        val dateState = rememberDatePickerState(initialSelectedDateMillis = selectedDate.timeInMillis)
+                                        val selectedLocalDate = java.time.LocalDate.of(selectedDate.get(java.util.Calendar.YEAR), selectedDate.get(java.util.Calendar.MONTH) + 1, selectedDate.get(java.util.Calendar.DAY_OF_MONTH))
+                                        val dateState = rememberDatePickerState(initialSelectedDateMillis = selectedLocalDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
                                         DatePickerDialog(
                                             onDismissRequest = { showDatePicker = false },
                                             confirmButton = {
                                                 TextButton(onClick = {
                                                     dateState.selectedDateMillis?.let { millis ->
+                                                        val pickedDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
                                                         selectedDate = java.util.Calendar.getInstance().apply {
-                                                            timeInMillis = millis
+                                                            set(java.util.Calendar.YEAR, pickedDate.year)
+                                                            set(java.util.Calendar.MONTH, pickedDate.monthValue - 1)
+                                                            set(java.util.Calendar.DAY_OF_MONTH, pickedDate.dayOfMonth)
+                                                            set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                                            set(java.util.Calendar.MINUTE, 0)
+                                                            set(java.util.Calendar.SECOND, 0)
+                                                            set(java.util.Calendar.MILLISECOND, 0)
                                                         }
+                                                        scheduleError = ""
                                                     }
                                                     showDatePicker = false
                                                 }) { Text("OK") }
