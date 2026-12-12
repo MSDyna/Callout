@@ -236,12 +236,12 @@ function sendCalloutPushes_(members, calloutId) {
   const endpoint = 'https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/messages:send';
   tokenMembers.forEach(device => {
     try {
+      // Android must receive a data-only message so the native
+      // FirebaseMessagingService creates the notification using the
+      // member's selected sound and runs the camera-flash alert.
+      // Web clients retain a webpush notification below.
       const message = {
         token: String(device.fcmToken),
-        notification: {
-          title: 'New team callout',
-          body: 'Open Callout to review and respond.'
-        },
         data: { calloutId: String(calloutId), event: 'new_callout' }
       };
       if (String(device.platform || 'android') === 'web') {
