@@ -6,10 +6,11 @@ A focused team callout and response workflow for Android.
 
 The repository now includes an Android Studio Gradle project. It supports:
 - Administrator access using the private Apps Script `ADMIN_KEY`.
-- Creating members and one-time invitation codes.
-- Marking members available or unavailable.
+- Creating member accounts with unique 8-digit access numbers.
+- Signing in on Android and iPhone with the same officer name and access number.
+- Multiple device sessions and push tokens per member account.
+- Shared availability across signed-in devices.
 - Creating and closing callouts.
-- Member device registration with a one-time invitation.
 - Member responses: Acknowledged, En Route, and On Scene.
 - Background notification polling using Android WorkManager.
 
@@ -37,7 +38,7 @@ Callouts only. No chat, GPS tracking, attachments, or general messaging.
 
 ## iPhone member web app (PWA)
 
-The `member/` directory contains an installable iPhone Home Screen web app. It uses the same Apps Script member accounts, invitations, roles, callouts, and responses as Android. Firebase Hosting is configured to publish only this directory, keeping source files and administration code out of the hosted member site.
+The `member/` directory contains an installable iPhone Home Screen web app. It uses the same Apps Script member accounts, 8-digit access numbers, multi-device sessions, shared availability, roles, callouts, and responses as Android. Firebase Hosting is configured to publish only this directory, keeping source files and administration code out of the hosted member site.
 
 See [member/SETUP.md](member/SETUP.md) for Firebase Web App/VAPID configuration, Apps Script deployment, Firebase Hosting deployment, and iPhone installation steps.
 
