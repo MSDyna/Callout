@@ -11,6 +11,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import android.media.RingtoneManager
+import android.content.pm.PackageManager
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -118,6 +123,25 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showMapAppPicker by remember { mutableStateOf(false) }
+    var selectedMapPackage by remember { mutableStateOf(prefs.getString("navigation_package", "") ?: "") }
+    var alertToneLabel by remember { mutableStateOf(if ((context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", "") ?: "").isBlank()) "Default notification tone" else "Custom alert tone selected") }
+    val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).edit()
+                .putString("alert_tone_uri", uri?.toString().orEmpty()).apply()
+            alertToneLabel = if (uri == null) "Default notification tone" else "Custom alert tone selected"
+            CalloutNotifier.createChannel(context)
+        }
+    }
+    val mapApps = remember {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=meeting"))
+        context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName to it.loadLabel(context.packageManager).toString() }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase(Locale.getDefault()) }
+    }
     val api = remember { CalloutApi() }
 
     LaunchedEffect(memberId) {
@@ -169,6 +193,19 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             }
         }
     }
+    if (showMapAppPicker) {
+        AlertDialog(
+            onDismissRequest = { showMapAppPicker = false },
+            title = { Text("Preferred navigation app") },
+            text = { Column { mapApps.forEach { (pkg, label) ->
+                Row(Modifier.fillMaxWidth().clickable { selectedMapPackage = pkg; prefs.edit().putString("navigation_package", pkg).apply(); showMapAppPicker = false }.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RadioButton(selected = selectedMapPackage == pkg, onClick = { selectedMapPackage = pkg; prefs.edit().putString("navigation_package", pkg).apply(); showMapAppPicker = false })
+                    Text(label)
+                }
+            } } },
+            confirmButton = { TextButton(onClick = { selectedMapPackage = ""; prefs.edit().remove("navigation_package").apply(); showMapAppPicker = false }) { Text("Ask every time") } }
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBarCompat(
@@ -214,15 +251,15 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     var menu by remember { mutableStateOf(false) }
                     LaunchedEffect(meeting) {
                         val query = meeting.trim()
-                        if (query.length < 4) {
+                        if (query.length < 3) {
                             addressSuggestions = emptyList()
                         } else {
-                            delay(450)
+                            delay(250)
                             addressSuggestions = withContext(Dispatchers.IO) {
                                 try {
                                     if (!Geocoder.isPresent()) emptyList()
                                     else Geocoder(context, Locale.getDefault())
-                                        .getFromLocationName(query, 5)
+                                        .getFromLocationName(query, 3)
                                         ?.mapNotNull { it.getAddressLine(0) }
                                         ?.distinct()
                                         ?: emptyList()
@@ -278,7 +315,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }, enabled = !busy && mission.isNotBlank() && meeting.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Send callout") }
                     HorizontalDivider()
                     Text("Team response status", style = MaterialTheme.typography.titleMedium)
-                    commandCallouts.asReversed().forEach { call ->
+                    commandCallouts.filter { it.optString("status") == "active" }.asReversed().forEach { call ->
                         val id = call.optString("calloutId")
                         val eligible = try { JSONArray(call.optString("eligibleMemberIds", "[]")).let { a -> (0 until a.length()).map { a.optString(it) } } } catch (_: Exception) { emptyList<String>() }
                         val responses = commandResponses.filter { it.optString("calloutId") == id }
@@ -290,7 +327,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 Text("Status: " + call.optString("status"))
                                 commandMembers.filter { eligible.contains(it.optString("memberId")) }.forEach { person ->
                                     val response = responses.lastOrNull { it.optString("memberId") == person.optString("memberId") }
-                                    Text(person.optString("name") + " — " + (response?.optString("status") ?: "No Response") + (response?.optString("updatedAt")?.let { " · " + it } ?: ""))
+                                    Text(person.optString("name") + " — " + (response?.optString("status") ?: "No Response") + (response?.optString("updatedAt")?.let { " · " + formatLocalTimestamp(it) } ?: ""))
                                 }
                                 if (call.optString("status") == "active") TextButton(onClick = {
                                     runTask {
@@ -306,6 +343,20 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 } else {
                     Text("TEAM MEMBER", style = MaterialTheme.typography.titleLarge)
                     Text("Signed in as " + memberName, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = {
+                        val pick = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Callout alert tone")
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, context.getSharedPreferences("callout_notification_state", Context.MODE_PRIVATE).getString("alert_tone_uri", null)?.let { Uri.parse(it) })
+                        }
+                        ringtonePicker.launch(pick)
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Callout alert tone · " + alertToneLabel) }
+                    OutlinedButton(onClick = { showMapAppPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                        val mapLabel = mapApps.firstOrNull { it.first == selectedMapPackage }?.second ?: "Ask every time"
+                        Text("Navigation app · " + mapLabel)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts", style = MaterialTheme.typography.titleMedium)
@@ -335,7 +386,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             memberCallouts = refreshed.optJSONArray("callouts").asObjects()
                                             message = "Response recorded: " + result.optString("status", status)
                                             if (status == "En Route" && destination.isNotBlank()) {
-                                                withContext(Dispatchers.Main) { openNavigation(context, destination) }
+                                                withContext(Dispatchers.Main) { openNavigation(context, destination, selectedMapPackage) }
                                             }
                                         }
                                     }, enabled = !busy && call.optString("response", "Pending") != "On Scene", modifier = Modifier.fillMaxWidth()) { Text(status) }
@@ -361,10 +412,17 @@ private fun TopAppBarCompat(title: String, subtitle: String) {
     }
 }
 
-private fun openNavigation(context: Context, address: String) {
+private fun openNavigation(context: Context, address: String, preferredPackage: String = "") {
     val navigationIntent = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(address)}"))
     val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}"))
     try {
+        if (preferredPackage.isNotBlank()) {
+            val preferred = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${Uri.encode(address)}")).setPackage(preferredPackage)
+            if (preferred.resolveActivity(context.packageManager) != null) {
+                context.startActivity(preferred)
+                return
+            }
+        }
         if (navigationIntent.resolveActivity(context.packageManager) != null) {
             context.startActivity(navigationIntent)
         } else {
@@ -373,6 +431,13 @@ private fun openNavigation(context: Context, address: String) {
     } catch (_: Exception) {
         try { context.startActivity(Intent.createChooser(mapIntent, "Open meeting location")) } catch (_: Exception) { }
     }
+}
+
+private fun formatLocalTimestamp(value: String): String {
+    return try {
+        DateTimeFormatter.ofPattern("MMM d, yyyy h:mm:ss a", Locale.getDefault())
+            .withZone(ZoneId.systemDefault()).format(Instant.parse(value))
+    } catch (_: Exception) { value }
 }
 
 private fun JSONArray?.asObjects(): List<JSONObject> {
