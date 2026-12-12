@@ -1,4 +1,4 @@
-package com.quietsignal256.callout.notifications
+package com.quietsignal.callout.notifications
 
 import android.content.Context
 import androidx.work.Constraints
