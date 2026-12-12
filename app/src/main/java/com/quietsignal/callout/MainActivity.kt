@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -23,11 +24,15 @@ import androidx.work.*
 import com.quietsignal.callout.notifications.CalloutNotificationScheduler
 import com.quietsignal.callout.notifications.CalloutNotificationWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +68,9 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
     var deviceToken by remember { mutableStateOf(prefs.getString("device_token", "") ?: "") }
     var inviteCode by remember { mutableStateOf("") }
     var missionType by remember { mutableStateOf("") }
+    var missionMenuExpanded by remember { mutableStateOf(false) }
+    var addressSuggestions by remember { mutableStateOf(listOf<String>()) }
+    var memberAvailable by remember { mutableStateOf(true) }
     var address by remember { mutableStateOf("") }
     var newMemberName by remember { mutableStateOf("") }
     var adminMembers by remember { mutableStateOf(listOf<JSONObject>()) }
@@ -96,6 +104,62 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
             api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken))
         }
         memberCallouts = data.optJSONArray("callouts").asObjects()
+        memberAvailable = data.optBoolean("available", true)
+    }
+
+    LaunchedEffect(mode, adminKey, memberId) {
+        if (mode == "Admin" && memberId.isBlank() && adminKey.isNotBlank()) {
+            while (true) {
+                try {
+                    val d = withContext(Dispatchers.IO) { api.get("adminList", mapOf("adminKey" to adminKey)) }
+                    adminMembers = d.optJSONArray("members").asObjects()
+                    adminCallouts = d.optJSONArray("callouts").asObjects()
+                    adminResponses = d.optJSONArray("responses").asObjects()
+                } catch (_: Exception) { }
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(mode, memberId, deviceToken) {
+        if (mode == "Member" && memberId.isNotBlank() && deviceToken.isNotBlank()) {
+            while (true) {
+                try {
+                    val d = withContext(Dispatchers.IO) { api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken)) }
+                    memberCallouts = d.optJSONArray("callouts").asObjects()
+                    memberAvailable = d.optBoolean("available", true)
+                } catch (_: Exception) { }
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(address) {
+        val query = address.trim()
+        if (query.length < 4) addressSuggestions = emptyList()
+        else {
+            delay(500)
+            if (address.trim() == query) {
+                addressSuggestions = withContext(Dispatchers.IO) {
+                    try {
+                        val url = URL("https://photon.komoot.io/api/?q=" + URLEncoder.encode(query, "UTF-8") + "&limit=5&lang=en")
+                        val conn = url.openConnection() as HttpURLConnection
+                        conn.connectTimeout = 8000
+                        conn.readTimeout = 8000
+                        try {
+                            val features = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONArray("features")
+                            (0 until (features?.length() ?: 0)).mapNotNull { i ->
+                                val p = features?.optJSONObject(i)?.optJSONObject("properties") ?: return@mapNotNull null
+                                val street = p.optString("street").ifBlank { p.optString("name") }
+                                val number = p.optString("housenumber")
+                                listOf(listOf(number, street).filter { it.isNotBlank() }.joinToString(" "),
+                                    p.optString("city").ifBlank { p.optString("town").ifBlank { p.optString("village") } },
+                                    p.optString("state"), p.optString("postcode"), p.optString("country"))
+                                    .filter { it.isNotBlank() }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
+                            }.distinct()
+                        } finally { conn.disconnect() }
+                    } catch (_: Exception) { emptyList() }
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -152,8 +216,28 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
 
                 HorizontalDivider()
                 Text("Create callout", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(missionType, { missionType = it }, label = { Text("Mission type") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(address, { address = it }, label = { Text("Meeting address") }, modifier = Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = missionType, onValueChange = {}, readOnly = true,
+                        label = { Text("Mission type") }, placeholder = { Text("Select mission type") },
+                        modifier = Modifier.fillMaxWidth().clickable { missionMenuExpanded = true })
+                    DropdownMenu(expanded = missionMenuExpanded, onDismissRequest = { missionMenuExpanded = false }) {
+                        listOf("Warrant Service", "Barricaded Person", "Hostage Situation", "Active Shooter").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { missionType = option; missionMenuExpanded = false })
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedTextField(address, { address = it }, label = { Text("Meeting address") },
+                        placeholder = { Text("Start typing an address") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    addressSuggestions.forEach { suggestion ->
+                        Surface(Modifier.fillMaxWidth().clickable { address = suggestion; addressSuggestions = emptyList() },
+                            color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small) {
+                            Text(suggestion, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Text("Choose a suggestion or enter the address manually. Address search by OpenStreetMap contributors.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Button(onClick = {
                     runTask {
                         withContext(Dispatchers.IO) {
@@ -244,6 +328,23 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                     }, enabled = !busy && inviteCode.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Register device") }
                 } else {
                     Text("Signed in as $memberName")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (memberAvailable) "Available for callouts" else "Unavailable for callouts",
+                                style = MaterialTheme.typography.titleMedium)
+                            Text("Unavailable members are excluded from new callouts.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = memberAvailable, onCheckedChange = { next ->
+                            runTask {
+                                withContext(Dispatchers.IO) {
+                                    api.get("memberSetAvailability", mapOf("memberId" to memberId,
+                                        "deviceToken" to deviceToken, "available" to next.toString()))
+                                }
+                                memberAvailable = next
+                                if (!next) memberCallouts = emptyList()
+                            }
+                        }, enabled = !busy)
+                    }
                     Button(onClick = { refreshMember() }, enabled = !busy) { Text("Refresh callouts") }
                     memberCallouts.forEach { c ->
                         Card(Modifier.fillMaxWidth()) {
@@ -251,17 +352,22 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 Text(c.optString("missionType"), style = MaterialTheme.typography.titleLarge)
                                 Text(c.optString("address"))
                                 Text("Your response: " + c.optString("response", "Pending"))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                         Button(onClick = {
                                             runTask {
-                                                withContext(Dispatchers.IO) {
+                                                val result = withContext(Dispatchers.IO) {
                                                     api.get("respond", mapOf("memberId" to memberId, "deviceToken" to deviceToken,
                                                         "calloutId" to c.optString("calloutId"), "status" to status))
                                                 }
-                                                refreshMember()
+                                                val refreshed = withContext(Dispatchers.IO) {
+                                                    api.get("poll", mapOf("memberId" to memberId, "deviceToken" to deviceToken))
+                                                }
+                                                memberCallouts = refreshed.optJSONArray("callouts").asObjects()
+                                                message = "Response recorded: " + result.optString("status", status)
                                             }
-                                        }, enabled = !busy) { Text(status, maxLines = 1) }
+                                        }, enabled = !busy && c.optString("response", "Pending") != "On Scene",
+                                            modifier = Modifier.fillMaxWidth()) { Text(status) }
                                     }
                                 }
                             }
@@ -271,7 +377,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Text("Callout uses periodic background checks. Notifications may be delayed by Android battery and network controls.", style = MaterialTheme.typography.bodySmall)
+            Text("Callout uses periodic background checks. Background notification checks are less frequent because Android limits background work.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
