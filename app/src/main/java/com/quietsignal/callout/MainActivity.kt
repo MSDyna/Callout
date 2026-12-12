@@ -661,6 +661,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                 .height(34.dp)
         )
     }
+    }
 }
 
 @Composable
