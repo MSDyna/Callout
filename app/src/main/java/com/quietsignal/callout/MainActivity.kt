@@ -680,7 +680,7 @@ private fun BrandSplashScreen() {
                 modifier = Modifier.width(240.dp).height(98.dp)
             )
             Text(
-                "Michael South Developments",
+                "Michael South Dynamics",
                 style = MaterialTheme.typography.titleMedium,
                 color = Color(0xFFEDF3F7)
             )
