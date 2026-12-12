@@ -400,8 +400,6 @@ function authenticatedMember_(memberId, deviceToken) {
   const member = records_(sheet_(TAB_MEMBERS)).find(m => String(m.memberId) === String(memberId));
   const device = records_(sheet_(TAB_DEVICES)).find(d => String(d.memberId) === String(memberId) && String(d.deviceToken) === String(deviceToken));
   if (!member || !device || String(member.active) === 'false') throw new Error('Member device is not authorized');
-  const deviceSheet = sheet_(TAB_DEVICES);
-  deviceSheet.getRange(device._row, headers_(deviceSheet).indexOf('lastSeen') + 1).setValue(new Date());
   return member;
 }
 
