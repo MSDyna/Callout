@@ -424,6 +424,24 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                 Text(call.optString("address"))
                                 if (call.optString("notes").isNotBlank()) Text("Notes: " + call.optString("notes"))
                                 Text("Your response: " + call.optString("response", "Pending"))
+                                if (call.optString("missionType").equals("WARNO", ignoreCase = true) &&
+                                    call.optString("response", "Pending").equals("Acknowledged", ignoreCase = true)) {
+                                    Text("Set an alarm to remind yourself of the WARNO.")
+                                    OutlinedButton(
+                                        onClick = {
+                                            val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                                                putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
+                                                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                            }
+                                            try {
+                                                context.startActivity(alarmIntent)
+                                            } catch (_: Exception) {
+                                                message = "Unable to open the alarm app. Please open Clock and set an alarm manually."
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Set WARNO Alarm") }
+                                }
                                 listOf("Acknowledged", "En Route", "On Scene").forEach { status ->
                                     Button(onClick = {
                                         runTask {
@@ -434,22 +452,7 @@ private fun CalloutApp(prefs: android.content.SharedPreferences, onMemberReady: 
                                             CalloutNotifier.cancelCallout(context, call.optString("calloutId"))
                                             message = "Response recorded: " + result.optString("status", status)
                                             if (status == "Acknowledged" && call.optString("missionType").equals("WARNO", ignoreCase = true)) {
-                                                val alarmIntent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                                                    putExtra(AlarmClock.EXTRA_MESSAGE, "Callout WARNO")
-                                                    putExtra(AlarmClock.EXTRA_SKIP_UI, false)
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                try {
-                                                    withContext(Dispatchers.Main) {
-                                                        if (alarmIntent.resolveActivity(context.packageManager) != null) {
-                                                            context.startActivity(alarmIntent)
-                                                        } else {
-                                                            message = "WARNO acknowledged. No compatible alarm app was found; set an alarm manually."
-                                                        }
-                                                    }
-                                                } catch (_: Exception) {
-                                                    message = "WARNO acknowledged. Open your Clock app and set an alarm manually."
-                                                }
+                                                message = "WARNO acknowledged. Use the Set WARNO Alarm button on the callout to open your phone's alarm app."
                                             }
                                             if (status == "En Route" && destination.isNotBlank()) {
                                                 withContext(Dispatchers.Main) { openNavigation(context, destination, selectedMapPackage) }
