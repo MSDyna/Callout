@@ -259,24 +259,24 @@ function adminCreateCallout_(missionType, address, notes, senderName, senderMemb
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   let sequence = 1;
-  try {
-    const priorRefs = records_(calloutSheet).map(c => String(c.referenceNumber || '')).filter(ref => ref === datePrefix || ref.indexOf(datePrefix + '-') === 0);
-    priorRefs.forEach(ref => {
-      if (ref === datePrefix) sequence = Math.max(sequence, 2);
-      else {
-        const suffix = Number(ref.substring(datePrefix.length + 1));
-        if (Number.isFinite(suffix)) sequence = Math.max(sequence, suffix + 1);
-      }
-    });
-  } finally {
-    lock.releaseLock();
-  }
+  const priorRefs = records_(calloutSheet).map(c => String(c.referenceNumber || '')).filter(ref => ref === datePrefix || ref.indexOf(datePrefix + '-') === 0);
+  priorRefs.forEach(ref => {
+    if (ref === datePrefix) sequence = Math.max(sequence, 2);
+    else {
+      const suffix = Number(ref.substring(datePrefix.length + 1));
+      if (Number.isFinite(suffix)) sequence = Math.max(sequence, suffix + 1);
+    }
+  });
   const referenceNumber = datePrefix + '-' + sequence;
   const h = headers_(calloutSheet);
   const calloutRow = new Array(h.length).fill('');
   const values = {calloutId:calloutId, missionType:missionType, address:address, createdAt:createdAt, status:'active', eligibleMemberIds:JSON.stringify(eligible), notes:String(notes || '').trim(), referenceNumber:referenceNumber, senderName:String(senderName || 'Unknown').trim(), senderMemberId:String(senderMemberId || '')};
   Object.keys(values).forEach(k => { const i=h.indexOf(k); if(i>=0) calloutRow[i]=values[k]; });
-  calloutSheet.appendRow(calloutRow);
+  try {
+    calloutSheet.appendRow(calloutRow);
+  } finally {
+    lock.releaseLock();
+  }
   const pushResult = sendCalloutPushes_(members, calloutId);
   return { calloutId: calloutId, referenceNumber: referenceNumber, eligibleCount: eligible.length, pushSent: pushResult.sent, pushFailed: pushResult.failed, pushConfigured: pushResult.configured, createdAt: createdAt.toISOString() };
 }
